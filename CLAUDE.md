@@ -47,6 +47,7 @@ npm run preview      # Preview production build locally
 - **Font**: Source Sans 3
 - **Animations**: Gentle, 200-300ms, never jarring
 - Uses shadcn/ui components - check `components.json` for config
+- **Dark mode**: themes are next-themes classes on `<html>` named `<id>-light` / `<id>-dark`; there is no bare `dark` class. Tailwind's `dark:` variant (`@custom-variant dark` in `src/main.css`) matches any `<id>-dark` class; `dark-variant.test.ts` enforces this. Prefer theme tokens over `dark:`; when pasting stock shadcn components, check their `dark:` classes against Baseline's tokens (`--accent` is a bright colour with dark text in dark themes, `--input` is an opaque border colour, white in high contrast)
 
 ## Common Tasks
 
