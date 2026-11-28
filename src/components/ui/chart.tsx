@@ -4,7 +4,8 @@ import * as RechartsPrimitive from "recharts"
 import { cn } from "@/lib/utils"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
-const THEMES = { light: "", dark: ".dark" } as const
+// Dark themes are next-themes classes on <html> named <id>-dark; there is no bare "dark" class.
+const THEMES = { light: "", dark: ':is(html[class$="-dark"], html[class*="-dark "])' } as const
 
 export type ChartConfig = {
   [k in string]: {
