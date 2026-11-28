@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Twelve looks, chosen in onboarding or any time** — the redesign directions (Still Water, Paper Journal, Tide, Soft Clay, Clinic Notes, Body Map, Quilt, Companion, Night Shift, Almanac, Garden, Instrument) are selectable looks: a palette, typefaces and corner radius each, in light and dark. They reuse the existing theme machinery (`<id>-light` / `<id>-dark` classes, saved in the `theme_color` preference), so there is no schema change. New "Choose your look" dialog (`LookPicker.tsx`) opens from the welcome screen and from the palette menu, and applies at once. A look's fonts load from Google Fonts only when that look is in use. The classic colour themes stay as they were under "Classic". Registry in `src/lib/looks.ts`, tokens in `src/styles/looks.css`; `looks.test.ts` checks every look for WCAG AA contrast in both modes and keeps registry, stylesheet and theme provider in step
+- **Quick-log keys** — first swappable part of the interface (the "log control" slot). With a look active, the tracker screen shows ten level keys: tap a level, then Save, with Undo on the confirmation; "Add detail" opens the full form with the level already set. The card states the level against your usual ("6 is moderate, 1.2 above your usual 4.8"), using a 90-day mean once there are five entries (`src/lib/baseline.ts`). Classic themes keep the full form, so existing users see no change; either style can be chosen under "How you log" in the picker (saved on the device). Trackers built from custom fields keep their own form. A quick entry saves with no category, which the full form still requires
+
 ### Fixed
 
 - **Dokploy build fixed** — new `nixpacks.toml` pins Node 22.23.3 (was Nixpacks' bundled 22.11.0). Vite 8's rolldown native binding needs Node >=22.12, so npm skipped it and every deploy since the Vite 8 upgrade failed with "Cannot find native binding". `engines.node` now `>=22.12.0`

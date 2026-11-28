@@ -34,6 +34,8 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { useCustomAccent } from '@/hooks/use-custom-accent'
 import { useUserPreferences } from '@/hooks/use-user-preferences'
 import { useThemeOnboarding } from '@/hooks/use-theme-onboarding'
+import { useLook } from '@/hooks/use-look'
+import { LookPickerDialog } from '@/components/LookPicker'
 
 const THEME_MODE_KEY = 'baseline-theme-mode'
 const PREVIOUS_THEME_KEY = 'baseline-previous-theme' // For toggling out of high contrast
@@ -288,6 +290,8 @@ export function DarkModeToggle() {
 export function ColorThemePicker() {
   const { theme, setTheme } = useTheme()
   const [isOpen, setIsOpen] = useState(false)
+  const [lookPickerOpen, setLookPickerOpen] = useState(false)
+  const { look } = useLook()
   const { patternsEnabled, setPatternsEnabled } = useAccessibility()
   const { customAccent, setCustomAccent, clearCustomAccent } = useCustomAccent()
   const {
@@ -466,7 +470,23 @@ export function ColorThemePicker() {
           </DropdownMenuTrigger>
         )}
         <DropdownMenuContent align="end" className="w-auto p-2">
-          <DropdownMenuLabel className="pb-2">Color Theme</DropdownMenuLabel>
+          {/* Looks: the twelve designs. Opens the full picker. */}
+          <DropdownMenuItem
+            onSelect={() => {
+              setIsOpen(false)
+              // Let the menu finish closing before the dialog takes focus.
+              window.setTimeout(() => setLookPickerOpen(true), 0)
+            }}
+            className="flex min-h-11 cursor-pointer items-center justify-between gap-4"
+          >
+            <div>
+              <div className="font-medium text-sm">Look</div>
+              <div className="text-xs text-muted-foreground">{look ? look.name : 'Classic'}</div>
+            </div>
+            <span className="text-xs font-medium text-primary">Change</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator className="my-2" />
+          <DropdownMenuLabel className="pb-2">Classic colours</DropdownMenuLabel>
           <DropdownMenuSeparator className="mb-2" />
           {/* Mobile: scrollable list, Desktop: 3x3 grid */}
           <div className="md:hidden max-h-64 overflow-y-auto space-y-1">
@@ -555,6 +575,7 @@ export function ColorThemePicker() {
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
+      <LookPickerDialog open={lookPickerOpen} onOpenChange={setLookPickerOpen} />
     </TooltipProvider>
   )
 }

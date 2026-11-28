@@ -28,6 +28,8 @@ interface EntryDraft {
 interface PainEntryFormProps {
   tracker: Tracker | null
   editEntry?: PainEntry | null // If provided, we're editing
+  /** Start a new entry from this level (set by the quick-log keys). */
+  initialIntensity?: number | null
   onSubmit: (data: {
     intensity: number
     locations: string[]
@@ -39,7 +41,7 @@ interface PainEntryFormProps {
   onCancel: () => void
 }
 
-export function PainEntryForm({ tracker, editEntry, onSubmit, onCancel }: Readonly<PainEntryFormProps>) {
+export function PainEntryForm({ tracker, editEntry, initialIntensity, onSubmit, onCancel }: Readonly<PainEntryFormProps>) {
   const config = getTrackerConfig(tracker?.preset_id as TrackerPresetId | null, tracker?.generated_config)
   const isEditing = !!editEntry
   const { resolvedTheme } = useTheme()
@@ -73,7 +75,10 @@ export function PainEntryForm({ tracker, editEntry, onSubmit, onCancel }: Readon
   )
 
   // Get initial form values (from draft if exists, otherwise from editEntry or defaults)
-  const initialValues = isEditing ? defaultDraft : getInitialData()
+  const draftValues = isEditing ? defaultDraft : getInitialData()
+  const initialValues = !isEditing && initialIntensity
+    ? { ...draftValues, intensity: initialIntensity }
+    : draftValues
 
   useEffect(() => {
     setMounted(true)

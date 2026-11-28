@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { LookPickerButton } from '@/components/LookPicker';
 import { Activity, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -205,6 +206,11 @@ export function WelcomeScreen({ onTrackerCreated }: Readonly<WelcomeScreenProps>
           <p className="text-sm">
             Your data stays private and secure. 💙
           </p>
+        </div>
+
+        {/* Look: chosen here, changeable any time from the palette button */}
+        <div className="flex justify-center">
+          <LookPickerButton />
         </div>
 
         {/* Preset trackers */}
