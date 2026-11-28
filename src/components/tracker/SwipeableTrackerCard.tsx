@@ -237,7 +237,7 @@ export function SwipeableTrackerCard({
           {showEditAction && (
             <Button
               variant="ghost"
-              className="flex-1 h-full rounded-none bg-muted hover:bg-muted/80 flex flex-col items-center justify-center gap-1"
+              className="flex-1 h-full rounded-none bg-muted hover:bg-muted/80 hover:text-foreground flex flex-col items-center justify-center gap-1"
               onClick={(e) => {
                 e.stopPropagation();
                 onReveal(null);
@@ -251,7 +251,7 @@ export function SwipeableTrackerCard({
           <Button
             variant="ghost"
             className={cn(
-              "flex-1 h-full rounded-none bg-destructive hover:bg-destructive/90 text-destructive-foreground flex flex-col items-center justify-center gap-1",
+              "flex-1 h-full rounded-none bg-destructive hover:bg-destructive/90 text-destructive-foreground hover:text-destructive-foreground flex flex-col items-center justify-center gap-1",
               !showEditAction && "rounded-r-xl"
             )}
             onClick={(e) => {
@@ -312,7 +312,7 @@ export function SwipeableTrackerCard({
           >
             {showEditAction && (
               <button
-                className="w-full px-4 py-3 flex items-center gap-2 hover:bg-accent text-left"
+                className="w-full px-4 py-3 flex items-center gap-2 hover:bg-accent hover:text-accent-foreground text-left"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleContextMenuClose();
@@ -324,7 +324,7 @@ export function SwipeableTrackerCard({
               </button>
             )}
             <button
-              className="w-full px-4 py-3 flex items-center gap-2 hover:bg-accent text-destructive text-left"
+              className="w-full px-4 py-3 flex items-center gap-2 hover:bg-destructive/10 text-destructive text-left"
               onClick={(e) => {
                 e.stopPropagation();
                 handleContextMenuClose();
