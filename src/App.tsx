@@ -29,6 +29,7 @@ import type { Tracker, TrackerPresetId } from '@/types/tracker'
 import type { FieldValues } from '@/types/tracker-fields'
 import { PainEntryForm } from '@/components/PainEntryForm'
 import { QuickLog } from '@/components/QuickLog'
+import { HorizonView } from '@/components/HorizonView'
 import { useLook } from '@/hooks/use-look'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PainEntryCard } from '@/components/PainEntryCard'
@@ -70,6 +71,15 @@ function AppContent({ authState }: AppContentProps) {
 
   // Invisible router - URL always stays '/' but back/forward works
   const { currentView, trackerId, navigate, currentState } = useInvisibleRouter();
+
+  // Which log control and home view the active look (or the user's own choice) asks for
+  const { logControl, homeView } = useLook()
+  // Read by the one-shot landing decision in the tracker loader, which must not
+  // re-run when these change.
+  const homeViewRef = useRef(homeView)
+  homeViewRef.current = homeView
+  const currentViewRef = useRef(currentView)
+  currentViewRef.current = currentView
 
   const [entries, setEntries] = useState<PainEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -209,6 +219,12 @@ function AppContent({ authState }: AppContentProps) {
           if (result.data.length === 0) {
             navigate({ view: 'welcome' })
             setCurrentTracker(null)
+          } else if (homeViewRef.current === 'horizon' && currentViewRef.current === 'dashboard') {
+            // Horizon home view: open on the main tracker, today against the usual,
+            // instead of the tracker list. The list stays one tap away (the title).
+            const main = result.data.find(t => t.is_default) ?? result.data[0]
+            setCurrentTracker(main)
+            navigate({ view: 'tracker', trackerId: main.id })
           }
         }
       }
@@ -322,8 +338,6 @@ function AppContent({ authState }: AppContentProps) {
   const [editingEntry, setEditingEntry] = useState<PainEntry | null>(null)
   // Level carried from the quick-log keys into the full form ("Add detail")
   const [formStartLevel, setFormStartLevel] = useState<number | null>(null)
-  // Which log control the active look (or the user's own choice) asks for
-  const { logControl } = useLook()
   const [dateFilter, setDateFilter] = useState<string | null>(null)
   const [locationFilter, setLocationFilter] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -542,8 +556,10 @@ function AppContent({ authState }: AppContentProps) {
 
   // Quick keys suit trackers with the standard 1-10 level. Trackers built from custom
   // fields (schema v2) have no level control, so they keep their own form.
-  const showQuickLog = logControl === 'keys'
-    && ((currentTracker as { schema_version?: number } | null)?.schema_version ?? 1) !== 2
+  const hasLevel = ((currentTracker as { schema_version?: number } | null)?.schema_version ?? 1) !== 2
+  const showQuickLog = logControl === 'keys' && hasLevel
+  // The horizon draws the 1-10 level against the usual, so it needs a level and at least one entry.
+  const showHorizon = homeView === 'horizon' && hasLevel && entryCount > 0
 
   const handleSignOut = async () => {
     console.log('[App] Sign out clicked');
@@ -943,6 +959,9 @@ function AppContent({ authState }: AppContentProps) {
             transition={{ duration: 0.2 }}
           >
             <main className="container max-w-4xl mx-auto px-6 py-8 space-y-8">
+              {showHorizon && !showForm && (
+                <HorizonView tracker={currentTracker} entries={entries} />
+              )}
               <AnimatePresence mode="wait">
                 {showForm ? (
                   <motion.div
