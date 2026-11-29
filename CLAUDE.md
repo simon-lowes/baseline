@@ -124,6 +124,9 @@ Gemini image generation uses a shared module at `supabase/functions/_shared/gemi
 - **Frontend**: `src/services/imageGenerationService.ts` propagates `isContentBlock` flag; all 11 call sites in Dashboard, TrackerSelector, and WelcomeScreen show toast errors on failure
 - **Regenerate**: Desktop tracker dropdown menu includes "Regenerate Icon" option
 
+## Contrast Audit
+For any change to colours, theme tokens, looks, `dark:` classes or the shared components in `src/components/ui`, use the `contrast-audit` skill (`.claude/skills/contrast-audit/`). `node .claude/skills/contrast-audit/scripts/tokens.mjs` checks token pairs statically; `node .claude/skills/contrast-audit/scripts/measure.mjs` measures real hover and focus states in a browser across all 44 themes, with `--json` / `--compare` for before and after.
+
 ## Testing Standards
 When testing this project, read `testing-standards.md` from the memory directory first. Before running tests, do a quick web search for updates to the specific tools being used. Update the memory file with any changes found.
 

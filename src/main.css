@@ -3,6 +3,12 @@
 
 @import './styles/theme.css';
 @import './styles/looks.css';
+
+/*
+  Tooling under .claude/ (the contrast-audit skill) contains class names in test markup.
+  Keep Tailwind from scanning it, so those names never generate utilities the app does not use.
+*/
+@source not "../.claude";
 /*
   ---break---
 */
