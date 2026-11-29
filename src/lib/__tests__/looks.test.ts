@@ -9,11 +9,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   CLASSIC_PRESET,
+  HOME_VIEWS,
   LOG_CONTROLS,
   LOOKS,
   LOOK_THEME_NAMES,
   getLook,
   isLookId,
+  resolveHomeView,
   resolveLogControl,
 } from '../looks'
 
@@ -105,10 +107,15 @@ describe('look registry', () => {
     }
   })
 
-  it('gives every look a preset from the known log controls', () => {
-    const known = LOG_CONTROLS.map((c) => c.id)
-    for (const l of LOOKS) expect(known).toContain(l.preset.logControl)
-    expect(known).toContain(CLASSIC_PRESET.logControl)
+  it('gives every look a preset from the known log controls and home views', () => {
+    const controls = LOG_CONTROLS.map((c) => c.id)
+    const homes = HOME_VIEWS.map((h) => h.id)
+    for (const l of LOOKS) {
+      expect(controls).toContain(l.preset.logControl)
+      expect(homes).toContain(l.preset.homeView)
+    }
+    expect(controls).toContain(CLASSIC_PRESET.logControl)
+    expect(homes).toContain(CLASSIC_PRESET.homeView)
   })
 
   it('resolves a look from a theme string and ignores classic themes', () => {
@@ -134,6 +141,27 @@ describe('log control resolution', () => {
   it("lets the user's own choice win over the preset", () => {
     expect(resolveLogControl('tide-light', 'form')).toBe('form')
     expect(resolveLogControl('zinc-dark', 'keys')).toBe('keys')
+  })
+})
+
+describe('home view resolution', () => {
+  it('keeps the standard home on classic themes, so existing users see no change', () => {
+    expect(resolveHomeView('zinc-light', null)).toBe('standard')
+    expect(resolveHomeView(undefined, null)).toBe('standard')
+  })
+
+  it('gives Tide its horizon, and leaves the other looks on standard for now', () => {
+    expect(resolveHomeView('tide-light', null)).toBe('horizon')
+    expect(resolveHomeView('tide-dark', null)).toBe('horizon')
+    for (const l of LOOKS.filter((x) => x.id !== 'tide')) {
+      expect(resolveHomeView(`${l.id}-light`, null)).toBe('standard')
+    }
+  })
+
+  it("lets the user's own choice win over the preset", () => {
+    expect(resolveHomeView('tide-light', 'standard')).toBe('standard')
+    expect(resolveHomeView('almanac-dark', 'horizon')).toBe('horizon')
+    expect(resolveHomeView('zinc-light', 'horizon')).toBe('horizon')
   })
 })
 

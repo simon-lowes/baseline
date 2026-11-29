@@ -2,7 +2,7 @@
  * LookPicker
  *
  * Lets a person choose one of the twelve looks, or go back to the classic colour
- * themes, and choose how they like to log. Choosing applies at once: the app
+ * themes, and choose their home view and how they like to log. Choosing applies at once: the app
  * behind the dialog is the preview. Used in onboarding (WelcomeScreen) and from
  * the palette button in the header (ThemeSwitcher).
  */
@@ -21,7 +21,7 @@ import {
 import { useCustomAccent } from '@/hooks/use-custom-accent'
 import { useUserPreferences } from '@/hooks/use-user-preferences'
 import { ensureLookFonts, useLook } from '@/hooks/use-look'
-import { LOG_CONTROLS, LOOKS, getLook, type Look } from '@/lib/looks'
+import { HOME_VIEWS, LOG_CONTROLS, LOOKS, getLook, type Look } from '@/lib/looks'
 import { cn } from '@/lib/utils'
 
 /** The colour theme used when someone leaves a look for the classic themes. */
@@ -102,6 +102,46 @@ function LookCard({
   )
 }
 
+/** A titled pair of choices for one swappable part of the interface. */
+function ChoiceGroup<T extends string>({
+  title,
+  options,
+  value,
+  onChange,
+}: Readonly<{
+  title: string
+  options: { id: T; name: string; description: string }[]
+  value: T
+  onChange: (id: T) => void
+}>) {
+  return (
+    <div className="space-y-2 border-t border-border pt-4">
+      <h3 className="font-semibold text-foreground">{title}</h3>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label={title}>
+        {options.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={value === c.id}
+            onClick={() => onChange(c.id)}
+            className={cn(
+              'flex min-h-11 flex-col gap-1 rounded-md border p-3 text-left transition-colors duration-200',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              value === c.id ? 'border-primary bg-muted' : 'border-border bg-card hover:bg-muted',
+            )}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-semibold text-foreground">{c.name}</span>
+              {value === c.id && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
+            </span>
+            <span className="text-sm text-muted-foreground">{c.description}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 interface LookPickerDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -109,7 +149,7 @@ interface LookPickerDialogProps {
 
 export function LookPickerDialog({ open, onOpenChange }: Readonly<LookPickerDialogProps>) {
   const { theme } = useTheme()
-  const { look, logControl, setLogControl } = useLook()
+  const { look, logControl, setLogControl, homeView, setHomeView } = useLook()
   const applyTheme = useApplyTheme()
   const mode = isDarkTheme(theme) ? 'dark' : 'light'
 
@@ -152,30 +192,8 @@ export function LookPickerDialog({ open, onOpenChange }: Readonly<LookPickerDial
           />
         </div>
 
-        <div className="space-y-2 border-t border-border pt-4">
-          <h3 className="font-semibold text-foreground">How you log</h3>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="How you log">
-            {LOG_CONTROLS.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={logControl === c.id}
-                onClick={() => setLogControl(c.id)}
-                className={cn(
-                  'flex min-h-11 flex-col gap-1 rounded-md border p-3 text-left transition-colors duration-200',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                  logControl === c.id ? 'border-primary bg-muted' : 'border-border bg-card hover:bg-muted',
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">{c.name}</span>
-                  {logControl === c.id && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
-                </span>
-                <span className="text-sm text-muted-foreground">{c.description}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        <ChoiceGroup title="Home view" options={HOME_VIEWS} value={homeView} onChange={setHomeView} />
+        <ChoiceGroup title="How you log" options={LOG_CONTROLS} value={logControl} onChange={setLogControl} />
 
         <div className="flex justify-end">
           <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
