@@ -63,14 +63,14 @@ const colorThemes = [
     name: 'Nature',
     description: 'Soft Greens',
     accent: 'bg-emerald-500',
-    accentStyle: 'background-color: oklch(0.55 0.15 155);',
+    accentStyle: 'background-color: oklch(0.52 0.15 155);',
   },
   {
     id: 'rose',
     name: 'Rose',
     description: 'Warm & Soft',
     accent: 'bg-pink-500',
-    accentStyle: 'background-color: oklch(0.60 0.18 350);',
+    accentStyle: 'background-color: oklch(0.56 0.18 350);',
   },
   {
     id: 'violet',
@@ -268,7 +268,7 @@ export function DarkModeToggle() {
           {showModeIndicator ? (
             <div className="text-center">
               <div className="font-medium">{currentModeLabel}</div>
-              <div className="text-xs text-muted-foreground">{modeIndicatorTooltip}</div>
+              <div className="text-xs">{modeIndicatorTooltip}</div>
             </div>
           ) : (
             <>
