@@ -67,6 +67,13 @@
   --primary-hover: color-mix(in oklab, var(--primary) 90%, transparent);
   --primary-text: var(--primary);
   --accent-text: var(--accent);
+  /*
+    Thumb of a switch that is off. It sits on the --input track, so it takes the text
+    colour: dark on a light theme's pale track, light on a dark theme's. A theme whose
+    track is as dark (or as light) as its text sets this to var(--background) instead.
+    When the switch is on, the thumb is --primary-foreground on the --primary track.
+  */
+  --switch-thumb: var(--foreground);
   --secondary: oklch(0.75 0.06 150);
   --secondary-foreground: oklch(0.25 0.01 260);
   --muted: oklch(0.92 0.01 80);
@@ -752,6 +759,8 @@
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0 0 0);
   --input: oklch(0 0 0);
+  /* the track is the same colour as the text here, so the off thumb is the background colour */
+  --switch-thumb: var(--background);
   --ring: oklch(0.30 0.18 250);
   /* Chart colors - high contrast light */
   --chart-intensity-low: oklch(0.50 0.18 250);
@@ -786,6 +795,8 @@
   --destructive-foreground: oklch(0 0 0);
   --border: oklch(1 0 0);
   --input: oklch(1 0 0);
+  /* the track is the same colour as the text here, so the off thumb is the background colour */
+  --switch-thumb: var(--background);
   --ring: oklch(0.75 0.15 250);
   /* Chart colors - high contrast dark */
   --chart-intensity-low: oklch(0.60 0.15 250);
@@ -817,6 +828,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
+  --color-switch-thumb: var(--switch-thumb);
   /* text-primary and text-accent use the text-safe shade; fills keep the brand colour */
   --text-color-primary: var(--primary-text);
   --text-color-accent: var(--accent-text);
