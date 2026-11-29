@@ -48,7 +48,7 @@ npm run preview      # Preview production build locally
 - **Animations**: Gentle, 200-300ms, never jarring
 - Uses shadcn/ui components - check `components.json` for config
 - **Looks**: twelve selectable designs (palette, typefaces, radius; light and dark) in `src/lib/looks.ts` + `src/styles/looks.css`, chosen in the welcome screen or the palette menu (`LookPicker.tsx`). A look is a pair of next-themes classes, `<id>-light` / `<id>-dark`, saved in `theme_color` like the classic colour themes. Ids have no hyphen. A look also carries a preset for the swappable parts of the UI: the log control (`keys` = `QuickLog.tsx`, `form` = the full form) and the home view (`standard`, or `horizon` = `HorizonView.tsx` with its maths in `src/lib/horizon.ts`). A user's own choice for either, made in the picker and stored on the device, overrides the preset. `looks.test.ts` enforces AA contrast and registry/stylesheet parity
-- **Brand colour tokens**: `--primary` / `--accent` are fills. Text and icons in the brand colour use `text-primary` / `text-accent`, which read `--primary-text` / `--accent-text` (default: the brand colour; themes with a bright brand colour set a deeper shade). A hovered primary button uses `--primary-hover` (`hover:bg-primary-hover`), not `bg-primary/90`. All three are defined in `:root` in `src/main.css` and overridden per theme only where contrast needs it; `theme-contrast.test.ts` enforces AA for the classic themes
+- **Brand colour tokens**: `--primary` / `--accent` are fills. Text and icons in the brand colour use `text-primary` / `text-accent`, which read `--primary-text` / `--accent-text` (default: the brand colour; themes with a bright brand colour set a deeper shade). A hovered primary button uses `--primary-hover` (`hover:bg-primary-hover`), not `bg-primary/90`. All three are defined in `:root` in `src/main.css` and overridden per theme only where contrast needs it; `theme-contrast.test.ts` enforces AA for the classic themes and `looks.test.ts` for the looks
 - **Dark mode**: themes are next-themes classes on `<html>` named `<id>-light` / `<id>-dark`; there is no bare `dark` class. Tailwind's `dark:` variant (`@custom-variant dark` in `src/main.css`) matches any `<id>-dark` class; `dark-variant.test.ts` enforces this. Prefer theme tokens over `dark:`; when pasting stock shadcn components, check their `dark:` classes against Baseline's tokens (`--accent` is a bright colour with dark text in dark themes, `--input` is an opaque border colour, white in high contrast)
 
 ## Common Tasks
@@ -67,7 +67,7 @@ npm run preview      # Preview production build locally
 
 ### Adding or Changing a Look
 1. Add or edit the entry in `LOOKS` in `src/lib/looks.ts` (id, name, fonts, swatches, preset)
-2. Add or edit its `html.<id>-light` and `html.<id>-dark` blocks in `src/styles/looks.css` with every token the test lists
+2. Add or edit its `html.<id>-light` and `html.<id>-dark` blocks in `src/styles/looks.css` with every token the test lists. If the primary or accent fill is too light to use as text on the look's surfaces, also set `--primary-text` / `--accent-text` to a deeper shade
 3. Run `npm run test`; `looks.test.ts` fails on a missing token or a contrast pair below AA
 
 ### UI Changes

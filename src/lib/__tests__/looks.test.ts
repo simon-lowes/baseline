@@ -188,6 +188,19 @@ describe('looks stylesheet', () => {
     }
   })
 
+  // text-primary and text-accent read --primary-text / --accent-text (src/main.css),
+  // which default to the fill. A look sets them only where its fill is too light for text.
+  it.each(LOOK_THEME_NAMES)('%s: brand colours used as text meet WCAG AA', (theme) => {
+    const tokens = blocks.get(theme)!
+    for (const [textToken, fill] of [['primary-text', 'primary'], ['accent-text', 'accent']]) {
+      const colour = tokens.get(textToken) ?? tokens.get(fill)!
+      for (const surface of ['background', 'card', 'popover', 'muted']) {
+        const ratio = contrast(colour, tokens.get(surface)!)
+        expect(ratio, `${theme}: ${textToken} on --${surface} is ${ratio.toFixed(2)}:1, needs 4.5:1`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
   it('matches the swatches shown in the picker', () => {
     for (const l of LOOKS) {
       for (const mode of ['light', 'dark'] as const) {
