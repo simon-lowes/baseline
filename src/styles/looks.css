@@ -25,6 +25,8 @@ html.stillwater-light {
   --muted-foreground: #565B64;
   --accent: #E57255;
   --accent-foreground: #1F2227;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #A34F3A;
   --destructive: #B3261E;
   --destructive-foreground: #FFFFFF;
   --border: #DDD5CA;
@@ -316,6 +318,8 @@ html.clay-light {
   --muted-foreground: #4E3957;
   --accent: #8F4C5D;
   --accent-foreground: #FFFFFF;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #814454;
   --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #AEB99F;
@@ -510,6 +514,8 @@ html.bodymap-light {
   --muted-foreground: #4B4674;
   --accent: #A64F14;
   --accent-foreground: #FFFFFF;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #994811;
   --destructive: #B3261E;
   --destructive-foreground: #FFFFFF;
   --border: #CDC9E2;
@@ -704,6 +710,8 @@ html.companion-light {
   --muted-foreground: #555A82;
   --accent: #B85C17;
   --accent-foreground: #FFFFFF;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #A65214;
   --destructive: #B3261E;
   --destructive-foreground: #FFFFFF;
   --border: #DBD4CB;
@@ -803,6 +811,8 @@ html.nightshift-light {
   --muted-foreground: #58452F;
   --accent: #9A4409;
   --accent-foreground: #FBF3E2;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #8A3D08;
   --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #CDBF9F;
@@ -900,6 +910,8 @@ html.almanac-light {
   --muted-foreground: #3E4248;
   --accent: #D4530A;
   --accent-foreground: #0B0C0E;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #9A3A05;
   --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #B9BCB6;
@@ -997,6 +1009,8 @@ html.garden-light {
   --muted-foreground: #364B40;
   --accent: #A6503A;
   --accent-foreground: #FFFFFF;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #934632;
   --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #BFD0C3;
@@ -1094,6 +1108,8 @@ html.instrument-light {
   --muted-foreground: #4A4640;
   --accent: #E8570C;
   --accent-foreground: #190E04;
+  /* accent as text or icon colour: a deeper shade that clears 4.5:1 on every surface */
+  --accent-text: #8E3204;
   --destructive: #961E18;
   --destructive-foreground: #FFFFFF;
   --border: #A39E95;

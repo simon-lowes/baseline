@@ -142,9 +142,11 @@ describe('brand colour as text', () => {
 
   it.each(themeNames)('%s: brand text meets WCAG AA on every surface', (name) => {
     const t = { ...root, ...block(`.${name}`) };
-    const brandText = resolveToken(t, '--primary-text');
-    for (const surface of ['--background', '--card', '--popover', '--muted']) {
-      expect(contrast(brandText, t[surface]), `primary-text on ${surface}`).toBeGreaterThanOrEqual(AA);
+    for (const token of ['--primary-text', '--accent-text']) {
+      const brandText = resolveToken(t, token);
+      for (const surface of ['--background', '--card', '--popover', '--muted']) {
+        expect(contrast(brandText, t[surface]), `${token.slice(2)} on ${surface}`).toBeGreaterThanOrEqual(AA);
+      }
     }
   });
 });
