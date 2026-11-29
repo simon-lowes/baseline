@@ -663,7 +663,7 @@ export function AuthForm({ onSuccess, initialStage = 'signIn' }: Readonly<AuthFo
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button 
-                        className="-mt-0.5 ml-0.5 w-4 h-4 rounded-full border border-primary/40 bg-primary/10 text-primary flex items-center justify-center text-[10px] font-semibold hover:bg-primary/20 hover:border-primary/60 transition-all"
+                        className="-mt-0.5 ml-0.5 w-4 h-4 rounded-full border border-primary/40 bg-primary/10 text-primary flex items-center justify-center text-[10px] font-semibold hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all"
                         aria-label="About Baseline"
                       >
                         i

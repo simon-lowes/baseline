@@ -822,7 +822,7 @@ function AppContent({ authState }: AppContentProps) {
                     <TooltipTrigger asChild>
                       <button
                         onClick={() => setAboutOpen(true)}
-                        className="-mt-0.5 ml-1 w-5 h-5 rounded-full border border-primary/40 bg-primary/10 text-primary flex items-center justify-center text-[11px] font-semibold hover:bg-primary/20 hover:border-primary/60 transition-all cursor-pointer"
+                        className="-mt-0.5 ml-1 w-5 h-5 rounded-full border border-primary/40 bg-primary/10 text-primary flex items-center justify-center text-[11px] font-semibold hover:bg-primary hover:text-primary-foreground hover:border-primary transition-all cursor-pointer"
                         aria-label="About Baseline"
                       >
                         i

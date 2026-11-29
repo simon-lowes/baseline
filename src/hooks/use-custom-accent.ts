@@ -33,6 +33,11 @@ function applyAccentToDOM(oklch: string) {
 
   // Update ring color for focus states
   root.style.setProperty('--ring', oklch)
+
+  // Brand colour used as text or icon colour (text-primary, text-accent). Some themes
+  // set a deeper shade for these; a custom accent replaces that shade as well.
+  root.style.setProperty('--primary-text', oklch)
+  root.style.setProperty('--accent-text', oklch)
 }
 
 /**
@@ -46,6 +51,8 @@ function removeAccentFromDOM() {
   root.style.removeProperty('--accent')
   root.style.removeProperty('--accent-foreground')
   root.style.removeProperty('--ring')
+  root.style.removeProperty('--primary-text')
+  root.style.removeProperty('--accent-text')
 }
 
 /**

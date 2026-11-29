@@ -282,7 +282,7 @@ export function PainEntryForm({ tracker, editEntry, initialIntensity, onSubmit, 
 
         <div className="space-y-3">
           <Label className="text-base font-medium">
-            {config.locationLabel} {selectedLocations.length === 0 && <span className="text-accent">*</span>}
+            {config.locationLabel} {selectedLocations.length === 0 && <span className="text-destructive">*</span>}
           </Label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {config.locations.map(({ value, label }) => (
