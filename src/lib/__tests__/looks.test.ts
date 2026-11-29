@@ -75,6 +75,10 @@ const CONTRAST_PAIRS: [string, string, number][] = [
   ['accent-foreground', 'accent', 4.5],
   ['secondary-foreground', 'secondary', 4.5],
   ['destructive-foreground', 'destructive', 4.5],
+  // red text (errors, delete actions) on every surface it appears on
+  ['destructive', 'background', 4.5],
+  ['destructive', 'card', 4.5],
+  ['destructive', 'muted', 4.5],
   // primary is used as text and icon colour on the page ground
   ['primary', 'background', 4.5],
   ['primary', 'card', 4.5],

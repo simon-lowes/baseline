@@ -1,10 +1,15 @@
 /**
- * Destructive Colour Contrast Tests
+ * Classic Theme Contrast Tests
  *
- * Static analysis of the theme tokens in main.css. Red text (`text-destructive`)
- * must be readable on every surface in every classic theme, and text on a red
- * fill must be readable too. The dark themes once inherited the light-mode red,
- * which was about 3.3:1 on dark cards; these tests fail if a theme does that again.
+ * Static analysis of the theme tokens in main.css (the looks have their own
+ * checks in looks.test.ts).
+ *
+ * - Red text (`text-destructive`) must be readable on every surface, and text
+ *   on a red fill must be readable too. The dark themes once inherited the
+ *   light-mode red, which was about 3.3:1 on dark cards.
+ * - Text on the brand fill must be readable: primary buttons, and the accent
+ *   fill behind hovered buttons and focused menu items. Three light themes
+ *   once put white text on a fill too light for it (orange-light was 2.7:1).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -56,9 +61,17 @@ describe('destructive colour contrast', () => {
 
   it.each(themeNames)('%s: red text and text on red meet WCAG AA', (name) => {
     const t = { ...root, ...block(`.${name}`) };
-    for (const surface of ['--background', '--card', '--popover']) {
+    for (const surface of ['--background', '--card', '--popover', '--muted']) {
       expect(contrast(t['--destructive'], t[surface]), `destructive on ${surface}`).toBeGreaterThanOrEqual(AA);
     }
     expect(contrast(t['--destructive-foreground'], t['--destructive']), 'foreground on destructive').toBeGreaterThanOrEqual(AA);
+  });
+});
+
+describe('brand fill contrast', () => {
+  it.each(themeNames)('%s: text on the primary and accent fills meets WCAG AA', (name) => {
+    const t = { ...root, ...block(`.${name}`) };
+    expect(contrast(t['--primary-foreground'], t['--primary']), 'primary-foreground on primary').toBeGreaterThanOrEqual(AA);
+    expect(contrast(t['--accent-foreground'], t['--accent']), 'accent-foreground on accent').toBeGreaterThanOrEqual(AA);
   });
 });

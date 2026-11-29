@@ -316,7 +316,7 @@ html.clay-light {
   --muted-foreground: #4E3957;
   --accent: #8F4C5D;
   --accent-foreground: #FFFFFF;
-  --destructive: #B3261E;
+  --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #AEB99F;
   --input: #6B5470;
@@ -801,7 +801,7 @@ html.nightshift-light {
   --muted-foreground: #58452F;
   --accent: #9A4409;
   --accent-foreground: #FBF3E2;
-  --destructive: #B3261E;
+  --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #CDBF9F;
   --input: #8A7350;
@@ -898,7 +898,7 @@ html.almanac-light {
   --muted-foreground: #3E4248;
   --accent: #D4530A;
   --accent-foreground: #0B0C0E;
-  --destructive: #B3261E;
+  --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #B9BCB6;
   --input: #6B7076;
@@ -995,7 +995,7 @@ html.garden-light {
   --muted-foreground: #364B40;
   --accent: #A6503A;
   --accent-foreground: #FFFFFF;
-  --destructive: #B3261E;
+  --destructive: #A3221B;
   --destructive-foreground: #FFFFFF;
   --border: #BFD0C3;
   --input: #6F8577;
@@ -1092,7 +1092,7 @@ html.instrument-light {
   --muted-foreground: #4A4640;
   --accent: #E8570C;
   --accent-foreground: #190E04;
-  --destructive: #B3261E;
+  --destructive: #961E18;
   --destructive-foreground: #FFFFFF;
   --border: #A39E95;
   --input: #77726A;
