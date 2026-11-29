@@ -7,6 +7,7 @@ import App from './App'
 import { ErrorFallback } from './ErrorFallback.tsx'
 import { AccessibilityProvider } from './contexts/AccessibilityContext.tsx'
 import { ChartPatternDefs } from './components/charts/ChartPatterns.tsx'
+import { LOOK_THEME_NAMES } from './lib/looks'
 
 import "./main.css"
 
@@ -39,6 +40,8 @@ function AppWithProviders() {
     'orange-light', 'orange-dark',
     'plum-light', 'plum-dark',
     'highcontrast-light', 'highcontrast-dark',
+    // The twelve looks (src/lib/looks.ts), each in light and dark
+    ...LOOK_THEME_NAMES,
   ];
 
   return (

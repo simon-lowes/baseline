@@ -47,6 +47,7 @@ npm run preview      # Preview production build locally
 - **Font**: Source Sans 3
 - **Animations**: Gentle, 200-300ms, never jarring
 - Uses shadcn/ui components - check `components.json` for config
+- **Looks**: twelve selectable designs (palette, typefaces, radius; light and dark) in `src/lib/looks.ts` + `src/styles/looks.css`, chosen in the welcome screen or the palette menu (`LookPicker.tsx`). A look is a pair of next-themes classes, `<id>-light` / `<id>-dark`, saved in `theme_color` like the classic colour themes. Ids have no hyphen. A look also carries a preset for the swappable parts of the UI; so far that is the log control (`keys` = `QuickLog.tsx`, `form` = the full form). `looks.test.ts` enforces AA contrast and registry/stylesheet parity
 - **Dark mode**: themes are next-themes classes on `<html>` named `<id>-light` / `<id>-dark`; there is no bare `dark` class. Tailwind's `dark:` variant (`@custom-variant dark` in `src/main.css`) matches any `<id>-dark` class; `dark-variant.test.ts` enforces this. Prefer theme tokens over `dark:`; when pasting stock shadcn components, check their `dark:` classes against Baseline's tokens (`--accent` is a bright colour with dark text in dark themes, `--input` is an opaque border colour, white in high contrast)
 
 ## Common Tasks
@@ -62,6 +63,11 @@ npm run preview      # Preview production build locally
 2. Add route if needed
 3. Create React Query hooks for data fetching
 4. Write Vitest tests
+
+### Adding or Changing a Look
+1. Add or edit the entry in `LOOKS` in `src/lib/looks.ts` (id, name, fonts, swatches, preset)
+2. Add or edit its `html.<id>-light` and `html.<id>-dark` blocks in `src/styles/looks.css` with every token the test lists
+3. Run `npm run test`; `looks.test.ts` fails on a missing token or a contrast pair below AA
 
 ### UI Changes
 - Use existing shadcn components from `src/components/ui/`

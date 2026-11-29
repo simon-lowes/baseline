@@ -28,6 +28,8 @@ import { PainEntry, BODY_LOCATIONS } from '@/types/pain-entry'
 import type { Tracker, TrackerPresetId } from '@/types/tracker'
 import type { FieldValues } from '@/types/tracker-fields'
 import { PainEntryForm } from '@/components/PainEntryForm'
+import { QuickLog } from '@/components/QuickLog'
+import { useLook } from '@/hooks/use-look'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { PainEntryCard } from '@/components/PainEntryCard'
 import { VirtualizedEntryList, SimpleEntryList } from '@/components/VirtualizedEntryList'
@@ -318,6 +320,10 @@ function AppContent({ authState }: AppContentProps) {
 
   const [showForm, setShowForm] = useState(false)
   const [editingEntry, setEditingEntry] = useState<PainEntry | null>(null)
+  // Level carried from the quick-log keys into the full form ("Add detail")
+  const [formStartLevel, setFormStartLevel] = useState<number | null>(null)
+  // Which log control the active look (or the user's own choice) asks for
+  const { logControl } = useLook()
   const [dateFilter, setDateFilter] = useState<string | null>(null)
   const [locationFilter, setLocationFilter] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -342,21 +348,26 @@ function AppContent({ authState }: AppContentProps) {
     await signOut()
   }, [signOut])
 
+  /**
+   * Save a new entry. Resolves to the entry once it is stored on the server, or
+   * null when it was queued for later sync or could not be saved, so callers can
+   * offer Undo only for entries that really exist remotely.
+   */
   const handleAddEntry = async (data: {
     intensity: number
     locations: string[]
     notes: string
     triggers: string[]
     hashtags: string[]
-  }) => {
+  }, options: { quiet?: boolean } = {}): Promise<PainEntry | null> => {
     if (!user) {
       toast.error('You must be signed in to add entries')
-      return
+      return null
     }
 
     if (!currentTracker) {
       toast.error('Please select a tracker first')
-      return
+      return null
     }
 
     const newEntry: PainEntry = {
@@ -373,7 +384,7 @@ function AppContent({ authState }: AppContentProps) {
       setEntries(current => [newEntry, ...current])
       setShowForm(false)
       toast.info('Entry saved offline. Will sync when connected.')
-      return
+      return null
     }
 
     const { error } = await db.insert<PainEntry>('tracker_entries', newEntry)
@@ -382,19 +393,32 @@ function AppContent({ authState }: AppContentProps) {
       console.error(error)
       if (isAuthError(error)) {
         await handleAuthError()
-        return
+        return null
       }
       // If online but insert failed, queue for retry
       addToQueue(newEntry)
       setEntries(current => [newEntry, ...current])
       setShowForm(false)
       toast.warning('Entry saved locally. Will retry sync.')
-      return
+      return null
     }
 
     setEntries(current => [newEntry, ...current])
     setShowForm(false)
-    toast.success('Entry saved')
+    if (!options.quiet) toast.success('Entry saved')
+    return newEntry
+  }
+
+  /** Quick-log keys: save an entry that has only a level, and offer Undo. */
+  const handleQuickLog = async (level: number) => {
+    const saved = await handleAddEntry(
+      { intensity: level, locations: [], notes: '', triggers: [], hashtags: [] },
+      { quiet: true },
+    )
+    if (!saved) return
+    toast.success(`Saved ${level}`, {
+      action: { label: 'Undo', onClick: () => { void handleDeleteEntry(saved.id) } },
+    })
   }
 
   const handleEditEntry = (entry: PainEntry) => {
@@ -515,6 +539,11 @@ function AppContent({ authState }: AppContentProps) {
   }, [entries, dateFilter, locationFilter, searchTerm, offlineQueue])
 
   const entryCount = entries?.length ?? 0
+
+  // Quick keys suit trackers with the standard 1-10 level. Trackers built from custom
+  // fields (schema v2) have no level control, so they keep their own form.
+  const showQuickLog = logControl === 'keys'
+    && ((currentTracker as { schema_version?: number } | null)?.schema_version ?? 1) !== 2
 
   const handleSignOut = async () => {
     console.log('[App] Sign out clicked');
@@ -926,10 +955,30 @@ function AppContent({ authState }: AppContentProps) {
                     <PainEntryForm
                       tracker={currentTracker}
                       editEntry={editingEntry}
+                      initialIntensity={formStartLevel}
                       onSubmit={editingEntry ? handleUpdateEntry : handleAddEntry}
                       onCancel={() => {
                         setShowForm(false)
                         setEditingEntry(null)
+                        setFormStartLevel(null)
+                      }}
+                    />
+                  </motion.div>
+                ) : showQuickLog ? (
+                  <motion.div
+                    key="quick-log"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <QuickLog
+                      tracker={currentTracker}
+                      entries={entries}
+                      onSave={handleQuickLog}
+                      onAddDetail={(level) => {
+                        setFormStartLevel(level)
+                        setShowForm(true)
                       }}
                     />
                   </motion.div>
@@ -942,7 +991,7 @@ function AppContent({ authState }: AppContentProps) {
                     transition={{ duration: 0.2 }}
                   >
                     <Button
-                      onClick={() => setShowForm(true)}
+                      onClick={() => { setFormStartLevel(null); setShowForm(true) }}
                       size="lg"
                       className="w-full sm:w-auto gap-2 bg-accent hover:bg-accent/90 text-accent-foreground shadow-lg"
                     >
