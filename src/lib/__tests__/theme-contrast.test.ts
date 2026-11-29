@@ -14,6 +14,7 @@
  *   10% of the surface show through, which lightens the fill on a light theme.
  * - The brand colour used as text (`text-primary`, via --primary-text) must be
  *   readable on every surface. Bright brand colours need a deeper text shade.
+ * - Body and muted text must be readable on every surface they sit on.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -147,6 +148,27 @@ describe('brand colour as text', () => {
       for (const surface of ['--background', '--card', '--popover', '--muted']) {
         expect(contrast(brandText, t[surface]), `${token.slice(2)} on ${surface}`).toBeGreaterThanOrEqual(AA);
       }
+    }
+  });
+});
+
+describe('body and muted text', () => {
+  /** [text token, surface token] */
+  const PAIRS: [string, string][] = [
+    ['--foreground', '--background'],
+    ['--foreground', '--muted'],
+    ['--card-foreground', '--card'],
+    ['--popover-foreground', '--popover'],
+    ['--secondary-foreground', '--secondary'],
+    ['--muted-foreground', '--background'],
+    ['--muted-foreground', '--card'],
+    ['--muted-foreground', '--muted'],
+  ];
+
+  it.each(themeNames)('%s: text meets WCAG AA on its surfaces', (name) => {
+    const t = { ...root, ...block(`.${name}`) };
+    for (const [text, surface] of PAIRS) {
+      expect(contrast(t[text], t[surface]), `${text.slice(2)} on ${surface.slice(2)}`).toBeGreaterThanOrEqual(AA);
     }
   });
 });

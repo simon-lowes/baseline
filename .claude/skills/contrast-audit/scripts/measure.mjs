@@ -15,6 +15,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { resolve } from 'node:path';
 import { ROOT, filterThemes, themeNames } from './lib.mjs';
 import { buildCases } from './cases.mjs';
 
@@ -31,7 +32,11 @@ const freePort = () => new Promise((done, fail) => {
 /** Starts vite with placeholder Supabase settings (the app only needs them to be set). */
 async function startDevServer() {
   const port = await freePort();
-  const child = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
+  // Run vite's own entry with node rather than through npx: killing an npx wrapper leaves
+  // the real server running, and every audit would leak one.
+  const viteBin = resolve(ROOT, 'node_modules/vite/bin/vite.js');
+  if (!existsSync(viteBin)) throw new Error('vite is not installed. Run `npm ci` first, or pass --url.');
+  const child = spawn(process.execPath, [viteBin, '--port', String(port), '--strictPort'], {
     cwd: ROOT,
     stdio: 'ignore',
     env: {
@@ -42,7 +47,7 @@ async function startDevServer() {
   });
   const url = `http://localhost:${port}/`;
   for (let i = 0; i < 120; i++) {
-    if (child.exitCode !== null) throw new Error('vite exited before it was ready. Run `npm ci` first, or pass --url.');
+    if (child.exitCode !== null) throw new Error('vite exited before it was ready. Try `npm run dev` to see why, or pass --url.');
     try { if ((await fetch(url)).ok) return { url, stop: () => child.kill() }; } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 500));
   }
@@ -185,6 +190,7 @@ if (!themes.length || !cases.length) {
 }
 
 const server = arg('--url') ? { url: arg('--url'), stop: () => {} } : await startDevServer();
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { server.stop(); process.exit(130); });
 let outcome;
 try {
   const target = new URL(server.url);
