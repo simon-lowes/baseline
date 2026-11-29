@@ -795,6 +795,8 @@ html.nightshift-light {
   --popover-foreground: #2A1F14;
   --primary: #9A4409;
   --primary-foreground: #FBF3E2;
+  /* primary as text: a touch deeper so it clears 4.5:1 on muted and on its own tint */
+  --primary-text: #8A3D08;
   --secondary: #DBCFB7;
   --secondary-foreground: #2A1F14;
   --muted: #DBCFB7;

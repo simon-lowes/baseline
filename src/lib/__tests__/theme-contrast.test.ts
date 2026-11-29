@@ -10,11 +10,15 @@
  * - Text on the brand fill must be readable: primary buttons, and the accent
  *   fill behind hovered buttons and focused menu items. Three light themes
  *   once put white text on a fill too light for it (orange-light was 2.7:1).
+ * - The same must hold when a primary button is hovered. The stock hover lets
+ *   10% of the surface show through, which lightens the fill on a light theme.
+ * - The brand colour used as text (`text-primary`, via --primary-text) must be
+ *   readable on every surface. Bright brand colours need a deeper text shade.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { oklchToHex } from '../color-utils';
+import { oklchToHex, parseOklch } from '../color-utils';
 
 const mainCss = readFileSync(resolve(__dirname, '..', '..', 'main.css'), 'utf-8');
 
@@ -73,5 +77,74 @@ describe('brand fill contrast', () => {
     const t = { ...root, ...block(`.${name}`) };
     expect(contrast(t['--primary-foreground'], t['--primary']), 'primary-foreground on primary').toBeGreaterThanOrEqual(AA);
     expect(contrast(t['--accent-foreground'], t['--accent']), 'accent-foreground on accent').toBeGreaterThanOrEqual(AA);
+  });
+});
+
+/** Resolves a token that may point at another token, e.g. `var(--primary)`. */
+function resolveToken(t: Record<string, string>, key: string): string {
+  const ref = t[key]?.match(/^var\((--[\w-]+)\)$/);
+  return ref ? resolveToken(t, ref[1]) : t[key];
+}
+
+/** Hex of `fill` at `alpha` over `surface`, composited in sRGB as a browser does. */
+function over(fill: string, surface: string, alpha: number): string {
+  const [f, s] = [oklchToHex(fill), oklchToHex(surface)];
+  if (!f || !s) throw new Error(`cannot convert ${fill} / ${surface}`);
+  const channel = (i: number) =>
+    Math.round(parseInt(f.slice(i, i + 2), 16) * alpha + parseInt(s.slice(i, i + 2), 16) * (1 - alpha))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+function contrastHex(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** The fill of a hovered primary button, as a hex colour on the given surface. */
+function hoverFill(t: Record<string, string>, surface: string): string {
+  const hover = t['--primary-hover'];
+  const primary = t['--primary'];
+  const solid = hover.match(/^color-mix\(in oklab, var\(--primary\) (\d+)%, (black|white)\)$/);
+  if (solid) {
+    // In OKLab black is (0, 0, 0) and white is (1, 0, 0), so the mix scales chroma
+    // by the factor and moves lightness towards 0 or 1.
+    const k = Number(solid[1]) / 100;
+    const c = parseOklch(primary);
+    if (!c) throw new Error(`cannot parse ${primary}`);
+    const l = c.l * k + (solid[2] === 'white' ? 1 - k : 0);
+    const hex = oklchToHex(`oklch(${l.toFixed(4)} ${(c.c * k).toFixed(4)} ${c.h})`);
+    if (!hex) throw new Error(`cannot convert hover of ${primary}`);
+    return hex;
+  }
+  const seeThrough = hover.match(/^color-mix\(in oklab, var\(--primary\) (\d+)%, transparent\)$/);
+  if (!seeThrough) throw new Error(`unrecognised --primary-hover: ${hover}`);
+  return over(primary, surface, Number(seeThrough[1]) / 100);
+}
+
+describe('primary button hover', () => {
+  it.each(themeNames)('%s: button text stays readable on the hover fill', (name) => {
+    const t = { ...root, ...block(`.${name}`) };
+    const text = oklchToHex(t['--primary-foreground']);
+    if (!text) throw new Error('cannot convert primary-foreground');
+    for (const surface of ['--background', '--card']) {
+      expect(contrastHex(text, hoverFill(t, t[surface])), `hover on ${surface}`).toBeGreaterThanOrEqual(AA);
+    }
+  });
+});
+
+describe('brand colour as text', () => {
+  it('text-primary and text-accent use the text-safe tokens', () => {
+    expect(mainCss).toMatch(/--text-color-primary:\s*var\(--primary-text\)/);
+    expect(mainCss).toMatch(/--text-color-accent:\s*var\(--accent-text\)/);
+  });
+
+  it.each(themeNames)('%s: brand text meets WCAG AA on every surface', (name) => {
+    const t = { ...root, ...block(`.${name}`) };
+    const brandText = resolveToken(t, '--primary-text');
+    for (const surface of ['--background', '--card', '--popover', '--muted']) {
+      expect(contrast(brandText, t[surface]), `primary-text on ${surface}`).toBeGreaterThanOrEqual(AA);
+    }
   });
 });
