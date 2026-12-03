@@ -201,6 +201,22 @@ describe('looks stylesheet', () => {
     }
   })
 
+  // switch.tsx: the off track is --input (at 80% over the surface in dark modes) with a
+  // --switch-thumb thumb, which defaults to the text colour (src/main.css). A look whose
+  // track is close to its text colour sets --switch-thumb: var(--background).
+  it.each(LOOK_THEME_NAMES)('%s: switch thumb stands out from its track', (theme) => {
+    const tokens = blocks.get(theme)!
+    const ref = (tokens.get('switch-thumb') ?? 'var(--foreground)').match(/^var\(--([\w-]+)\)$/)
+    const thumb = ref ? tokens.get(ref[1])! : tokens.get('switch-thumb')!
+    const mix = (fill: string, under: string, alpha: number) =>
+      '#' + [1, 3, 5].map((i) => Math.round(parseInt(fill.slice(i, i + 2), 16) * alpha + parseInt(under.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0')).join('')
+    const track = theme.endsWith('-dark') ? mix(tokens.get('input')!, tokens.get('card')!, 0.8) : tokens.get('input')!
+    const off = contrast(thumb, track)
+    expect(off, `${theme}: off thumb on its track is ${off.toFixed(2)}:1, needs 3:1`).toBeGreaterThanOrEqual(3)
+    const on = contrast(tokens.get('primary-foreground')!, tokens.get('primary')!)
+    expect(on, `${theme}: on thumb on its track is ${on.toFixed(2)}:1, needs 3:1`).toBeGreaterThanOrEqual(3)
+  })
+
   it('matches the swatches shown in the picker', () => {
     for (const l of LOOKS) {
       for (const mode of ['light', 'dark'] as const) {

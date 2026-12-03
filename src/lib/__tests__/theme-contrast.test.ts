@@ -15,6 +15,7 @@
  * - The brand colour used as text (`text-primary`, via --primary-text) must be
  *   readable on every surface. Bright brand colours need a deeper text shade.
  * - Body and muted text must be readable on every surface they sit on.
+ * - A switch's thumb must stand out from its track (3:1), off and on.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -170,5 +171,20 @@ describe('body and muted text', () => {
     for (const [text, surface] of PAIRS) {
       expect(contrast(t[text], t[surface]), `${text.slice(2)} on ${surface.slice(2)}`).toBeGreaterThanOrEqual(AA);
     }
+  });
+});
+
+describe('switch thumb', () => {
+  // switch.tsx: the off track is --input (at 80% over the surface in dark themes) with a
+  // --switch-thumb thumb; the on track is --primary with a --primary-foreground thumb.
+  const NON_TEXT = 3;
+
+  it.each(themeNames)('%s: thumb stands out from the track, off and on', (name) => {
+    const t = { ...root, ...block(`.${name}`) };
+    const thumb = oklchToHex(resolveToken(t, '--switch-thumb'));
+    const track = name.endsWith('-dark') ? over(t['--input'], t['--card'], 0.8) : oklchToHex(t['--input']);
+    if (!thumb || !track) throw new Error('cannot convert switch colours');
+    expect(contrastHex(thumb, track), 'off: switch-thumb on input').toBeGreaterThanOrEqual(NON_TEXT);
+    expect(contrast(t['--primary-foreground'], t['--primary']), 'on: primary-foreground on primary').toBeGreaterThanOrEqual(NON_TEXT);
   });
 });

@@ -324,6 +324,8 @@ html.clay-light {
   --destructive-foreground: #FFFFFF;
   --border: #AEB99F;
   --input: #6B5470;
+  /* this look's switch track is dark, so the off thumb is the background colour */
+  --switch-thumb: var(--background);
   --ring: #46264F;
   --chart-1: #8F4C5D;
   --chart-2: #46264F;
