@@ -5,12 +5,8 @@
 # silently skips @rolldown/binding-linux-x64-gnu as an incompatible optional
 # dependency and `vite build` dies with "Cannot find native binding".
 # This pins the setup phase to a nixpkgs-unstable channel revision whose
-# nodejs_22 is 22.23.3 (prebuilt in the Nix cache).
-#
-# TODO: bump to a revision with nodejs_22 >= 22.23.4 (21 Oct 2026 Node.js
-# security release) once it reaches a channel:
-#   curl -sL https://channels.nixos.org/nixpkgs-unstable/git-revision
-# then check pkgs/development/web/nodejs/v22.nix at that revision.
+# nodejs_22 is 22.24.0 (prebuilt in the Nix cache, includes the 21 Oct 2026
+# Node.js >=22.23.4 security fixes).
 [phases.setup]
 nixPkgs = ["nodejs_22"]
-nixpkgsArchive = "5adc50831c259f87faeb09ddf930d43597197473"
+nixpkgsArchive = "1e69be93f90631933f1b6cb823bc985c152d2575"

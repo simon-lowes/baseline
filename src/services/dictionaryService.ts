@@ -8,6 +8,27 @@ import { supabaseClient } from '@/adapters/supabase/supabaseClient';
 import type { DictionaryResult, DictionaryCacheEntry } from '@/types/generated-config';
 
 const DICTIONARY_API_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en';
+const MAX_MEMORY_CACHE_ENTRIES = 100;
+
+// In-memory per-session cache for dictionary API responses (shared DB writes are service_role-only)
+const sessionDictionaryCache = new Map<string, DictionaryResult>();
+
+/**
+ * Clears the in-memory session dictionary cache (used in tests).
+ */
+export function clearSessionDictionaryCache(): void {
+  sessionDictionaryCache.clear();
+}
+
+function setSessionCache(word: string, result: DictionaryResult): void {
+  if (sessionDictionaryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+    const oldestKey = sessionDictionaryCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      sessionDictionaryCache.delete(oldestKey);
+    }
+  }
+  sessionDictionaryCache.set(word, result);
+}
 
 /**
  * Extract up to maxCount examples from dictionary API response meanings
@@ -58,41 +79,52 @@ function extractAllDefinitions(
 }
 
 /**
- * Fetch word definition, checking cache first
+ * Fetch word definition, checking session cache and read-only Supabase cache first
  */
 export async function lookupWord(word: string): Promise<DictionaryResult | null> {
   const normalizedWord = word.toLowerCase().trim();
-  
-  // 1. Check cache first
+  if (!normalizedWord) {
+    return null;
+  }
+
+  // 1. Check in-memory session cache first
+  const memoryCached = sessionDictionaryCache.get(normalizedWord);
+  if (memoryCached) {
+    return memoryCached;
+  }
+
+  // 2. Check read-only Supabase dictionary_cache
   const { data: cached, error: cacheError } = await supabaseClient
     .from('dictionary_cache')
     .select('*')
     .eq('word', normalizedWord)
     .limit(1)
     .single();
-  
+
   if (!cacheError && cached) {
     const entry = cached as DictionaryCacheEntry;
-    return {
+    const result: DictionaryResult = {
       word: entry.word,
       definition: entry.definition,
       partOfSpeech: entry.part_of_speech,
       examples: entry.examples ?? [],
       synonyms: entry.synonyms ?? [],
     };
+    setSessionCache(normalizedWord, result);
+    return result;
   }
-  
-  // 2. Fetch from API
+
+  // 3. Fetch from API
   try {
     const response = await fetch(`${DICTIONARY_API_URL}/${encodeURIComponent(normalizedWord)}`);
-    
+
     if (!response.ok) {
       if (response.status === 404) {
         return null; // Word not found
       }
       throw new Error(`Dictionary API error: ${response.status}`);
     }
-    
+
     const data = await response.json();
 
     // Validate response structure
@@ -108,15 +140,15 @@ export async function lookupWord(word: string): Promise<DictionaryResult | null>
     // Extract ALL definitions from ALL meanings (up to 5) for better context
     const meanings = Array.isArray(entry.meanings) ? entry.meanings : [];
     const allDefinitions = extractAllDefinitions(meanings, 5);
-    
+
     // Also keep first definition for backwards compatibility
     const firstMeaning = meanings[0];
     const firstDefinition = firstMeaning?.definitions?.[0];
-    
+
     // Collect examples and synonyms using helper functions
     const examples = extractExamples(meanings, 3);
     const synonyms = extractSynonyms(meanings);
-    
+
     const result: DictionaryResult = {
       word: entry.word,
       definition: firstDefinition?.definition ?? '',
@@ -125,29 +157,10 @@ export async function lookupWord(word: string): Promise<DictionaryResult | null>
       examples,
       synonyms: synonyms.slice(0, 10),
     };
-    
-    // 3. Cache the result (fire and forget)
-    // Only attempt caching if Supabase env is configured (avoid RLS/401 errors in dev)
-    if (import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY) {
-      supabaseClient
-        .from('dictionary_cache')
-        .insert({
-          word: normalizedWord,
-          definition: result.definition,
-          part_of_speech: result.partOfSpeech,
-          examples: result.examples,
-          synonyms: result.synonyms,
-        })
-        .then(({ error }) => {
-          if (error) {
-            console.warn('Failed to cache dictionary result:', error);
-          }
-        });
-    } else {
-      // Dev environment - skip caching to avoid RLS errors
-      // This keeps local runs quiet and avoids unnecessary network errors
-    }
-    
+
+    // Cache locally for this browser session (do not write to shared dictionary_cache from client)
+    setSessionCache(normalizedWord, result);
+
     return result;
   } catch (error) {
     console.error('Dictionary lookup failed:', error);

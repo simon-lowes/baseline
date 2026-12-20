@@ -4,6 +4,11 @@ import { checkDistributedRateLimit, getDistributedRateLimitHeaders } from '../_s
 import { createSecurityLogger } from '../_shared/security-logger.ts';
 import { sanitizeForPrompt } from '../_shared/prompt-sanitizer.ts';
 import { generateImageWithRetry } from '../_shared/gemini-image.ts';
+import {
+  buildTrackerImageStoragePath,
+  getSafeImageExtension,
+  isValidUuid,
+} from '../_shared/tracker-image-storage.ts';
 
 // Secure CORS configuration
 function getCorsHeaders(req: Request): Record<string, string> {
@@ -34,6 +39,16 @@ Deno.serve(async (req: Request) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
+  }
+
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method not allowed' }),
+      {
+        status: 405,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    );
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
@@ -93,14 +108,24 @@ Deno.serve(async (req: Request) => {
   }
 
   const userData = await userResp.json();
-  console.log('Authenticated user:', userData.id);
+  const userId = userData?.id;
+  if (!isValidUuid(userId)) {
+    await securityLog.invalidToken();
+    return new Response(
+      JSON.stringify({ error: 'Invalid or expired token' }),
+      {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    );
+  }
 
   // Distributed rate limiting - 10 image generations per hour per user
   const rateLimitConfig = { maxRequests: 10, windowSeconds: 3600 };
   const rateLimit = await checkDistributedRateLimit(
     supabaseUrl,
     supabaseServiceKey,
-    userData.id,
+    userId,
     'generate-tracker-image',
     rateLimitConfig
   );
@@ -108,8 +133,8 @@ Deno.serve(async (req: Request) => {
   const rateLimitHeaders = getDistributedRateLimitHeaders(rateLimit, rateLimitConfig);
 
   if (!rateLimit.allowed) {
-    console.warn('Rate limit exceeded for user:', userData.id);
-    await securityLog.rateLimitExceeded(userData.id, rateLimitConfig.maxRequests);
+    console.warn('Rate limit exceeded for user:', userId);
+    await securityLog.rateLimitExceeded(userId, rateLimitConfig.maxRequests);
     return new Response(
       JSON.stringify({
         error: 'Rate limit exceeded. Please try again later.',
@@ -123,29 +148,76 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const body = await req.json();
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Body must be an object');
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Invalid JSON request body' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
     const { trackerName, trackerId } = body;
 
-    if (!trackerName || !trackerId) {
-      throw new Error('trackerName and trackerId are required');
+    if (typeof trackerName !== 'string' || trackerName.trim().length === 0 || !isValidUuid(trackerId)) {
+      return new Response(
+        JSON.stringify({ error: 'Valid trackerName and UUID trackerId are required' }),
+        {
+          status: 400,
+          headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' },
+        }
+      );
     }
 
     const GEMINI_API_KEY = Deno.env.get('GEMINI_API_KEY');
-    
     if (!GEMINI_API_KEY) {
       throw new Error('GEMINI_API_KEY not configured');
     }
 
-    // Create Supabase client for storage operations
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseKey);
-    
+    // Create Supabase client and verify the authenticated user owns this tracker
+    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+
+    const { data: ownedTracker, error: ownershipError } = await supabase
+      .from('trackers')
+      .select('id')
+      .eq('id', trackerId)
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (ownershipError) {
+      console.error('Tracker ownership verification failed:', ownershipError.message);
+      return new Response(
+        JSON.stringify({ error: 'Failed to verify tracker ownership' }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
+    if (!ownedTracker) {
+      return new Response(
+        JSON.stringify({ error: 'Tracker not found' }),
+        {
+          status: 404,
+          headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' },
+        }
+      );
+    }
+
     // Sanitize user input to prevent prompt injection (see docs/SECURITY.md Section 9.1)
     const sanitized = sanitizeForPrompt(trackerName, { maxLength: 50 });
     if (sanitized.injectionDetected) {
-      console.warn('Potential prompt injection detected in trackerName:', trackerName);
-      await securityLog.injectionDetected(userData.id, trackerName);
+      console.warn('Potential prompt injection detected in trackerName');
+      await securityLog.injectionDetected(userId, trackerName);
     }
     const safeTrackerName = sanitized.value;
 
@@ -166,18 +238,25 @@ Deno.serve(async (req: Request) => {
     }
 
     const { imageData } = geminiResult;
+    const extension = getSafeImageExtension(imageData.mimeType);
+    if (!extension) {
+      console.error('Unsupported generated image MIME type');
+      return new Response(
+        JSON.stringify({ error: 'Image generation returned unsupported format' }),
+        { status: 500, headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Convert base64 to Uint8Array
     const imageBytes = Uint8Array.from(atob(imageData.data), c => c.charCodeAt(0));
 
-    // Generate filename with timestamp to ensure uniqueness
-    const timestamp = new Date().getTime();
-    const filename = `tracker-${trackerId}-${timestamp}.${imageData.mimeType.split('/')[1]}`;
+    // Build user-scoped storage path strictly from validated user.id and trackerId
+    const storagePath = buildTrackerImageStoragePath(userId, trackerId, extension);
 
     // Upload to Supabase Storage
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from('tracker-images')
-      .upload(filename, imageBytes, {
+      .upload(storagePath, imageBytes, {
         contentType: imageData.mimeType,
         cacheControl: '31536000', // Cache for 1 year
       });
@@ -197,20 +276,20 @@ Deno.serve(async (req: Request) => {
       throw new Error(`Failed to create signed URL: ${urlError.message}`);
     }
 
-    return new Response(JSON.stringify({ 
+    return new Response(JSON.stringify({
       imageUrl: signedUrlData.signedUrl,
       storagePath: uploadData.path,
       mimeType: imageData.mimeType,
-      modelName: 'gemini-2.5-flash-image'
+      modelName: 'gemini-2.5-flash-image',
     }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' },
     });
 
   } catch (error) {
     console.error('Error generating tracker image:', error);
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      JSON.stringify({ error: 'Failed to generate tracker image' }),
+      { status: 500, headers: { ...corsHeaders, ...rateLimitHeaders, 'Content-Type': 'application/json' } }
     );
   }
 });
