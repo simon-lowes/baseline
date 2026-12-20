@@ -21,7 +21,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Link2 } from 'lucide-react'
 import type { TimelineDataPoint, TrackerFieldInfo, InterlinkCorrelation } from '@/lib/interlink-utils'
-import { formatChartDate, formatDateFull } from '@/lib/date-utils'
+import { formatChartDate, formatDateFull, parseLocalDateString } from '@/lib/date-utils'
 
 interface InterlinkTimelineChartProps {
   data: TimelineDataPoint[]
@@ -219,6 +219,6 @@ function formatDateLabel(dateStr: string): string {
 }
 
 function formatFullDate(dateStr: string): string {
-  const date = new Date(dateStr)
+  const date = parseLocalDateString(dateStr)
   return formatDateFull(date.getTime())
 }

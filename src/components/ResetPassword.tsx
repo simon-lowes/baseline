@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { supabaseClient } from '@/adapters/supabase/supabaseClient'
+import { markSessionPersistent } from '@/lib/sessionPersistence'
 import { Spinner, CheckCircle, XCircle, LockKey } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -75,6 +76,8 @@ export function ResetPassword({ onReturnToApp }: ResetPasswordProps) {
         }
 
         if (data.session) {
+          // Keep the recovery session active while the user completes the reset form
+          markSessionPersistent(false)
           // Token verified, user has a recovery session - show password form
           setStatus('ready')
           // Clean the URL
@@ -120,6 +123,8 @@ export function ResetPassword({ onReturnToApp }: ResetPasswordProps) {
         return
       }
 
+      // Persist session marker so useSupabaseAuth keeps this session on redirect to '/'
+      markSessionPersistent(true)
       setStatus('success')
 
       // Redirect to app after brief success message

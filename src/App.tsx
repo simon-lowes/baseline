@@ -53,11 +53,13 @@ import { ResetPassword } from '@/components/ResetPassword'
 
 // Supabase auth hook
 import { useSupabaseAuth, type UseAuthResult } from '@/hooks/useAuth'
+import { hasAuthHashParams, markSessionPersistent } from '@/lib/sessionPersistence'
+import { fetchAllTrackerEntries } from '@/lib/paginatedFetch'
 
 // Offline support hooks
 import { useNetworkStatus } from '@/hooks/useNetworkStatus'
 import { useOfflineQueue } from '@/hooks/useOfflineQueue'
-import { createSyncController, type SyncResult } from '@/services/syncService'
+import { createSyncController, mergeEntriesWithQueue, type SyncResult } from '@/services/syncService'
 
 /**
  * Inner app content - receives auth state from wrapper
@@ -133,7 +135,10 @@ function AppContent({ authState }: AppContentProps) {
     updateStatus: updateQueueStatus,
     getPendingEntries,
     clearSynced,
+    isInQueue,
   } = useOfflineQueue()
+  const offlineQueueRef = useRef(offlineQueue)
+  offlineQueueRef.current = offlineQueue
 
   // Create sync controller (stable reference)
   const [syncController] = useState(() => createSyncController())
@@ -159,29 +164,36 @@ function AppContent({ authState }: AppContentProps) {
         toast.error(`Authentication error: ${message}`)
       }
 
-      // Clean up the URL
-      globalThis.history.replaceState(null, '', globalThis.location.pathname)
+      // Clean up the URL while preserving router history state
+      globalThis.history.replaceState(globalThis.history.state, '', globalThis.location.pathname)
     }
   }, [])
 
   // Handle auth events (email confirmation, password recovery)
   useEffect(() => {
     const { unsubscribe } = auth.onAuthStateChange((event, session) => {
-      // Handle email confirmation - user just verified their email
+      // Handle email confirmation / magic link / OAuth hash callbacks
       if (event === 'SIGNED_IN' && session?.user) {
-        // Check if this is from an email confirmation (URL has access_token hash)
-        const hashParams = new URLSearchParams(globalThis.location.hash.substring(1))
-        if (hashParams.get('access_token') || hashParams.get('type') === 'signup') {
-          setEmailConfirmed(true)
-          toast.success('Email confirmed! You are now signed in.')
-          // Clean up the URL
-          globalThis.history.replaceState(null, '', globalThis.location.pathname)
+        const currentHash = globalThis.location.hash
+        const hashParams = new URLSearchParams(currentHash.substring(1))
+        if (hasAuthHashParams(currentHash)) {
+          markSessionPersistent(true)
+          if (hashParams.get('access_token') || hashParams.get('type') === 'signup') {
+            setEmailConfirmed(true)
+            toast.success('Email confirmed! You are now signed in.')
+          }
+          // Clean up the URL while preserving router history state
+          globalThis.history.replaceState(globalThis.history.state, '', globalThis.location.pathname)
         }
       }
 
       if (event === 'PASSWORD_RECOVERY') {
+        markSessionPersistent(true)
         // Show reset password dialog when Supabase triggers recovery event
         setPasswordRecoveryOpen(true)
+        if (hasAuthHashParams(globalThis.location.hash)) {
+          globalThis.history.replaceState(globalThis.history.state, '', globalThis.location.pathname)
+        }
       } else if (event === 'SIGNED_OUT') {
         setEntries([])
         setEmailConfirmed(false)
@@ -234,13 +246,11 @@ function AppContent({ authState }: AppContentProps) {
     loadTrackers()
   }, [user, navigate])
 
-  // Load ALL entries for analytics view (cross-tracker)
+  // Load ALL entries for analytics view (cross-tracker, paginated past 1,000-row cap)
   const loadAllEntries = useCallback(async () => {
     if (!user) return
 
-    const { data, error } = await db.select<PainEntry>('tracker_entries', {
-      orderBy: { column: 'timestamp', ascending: false },
-    })
+    const { data, error } = await fetchAllTrackerEntries(db)
 
     if (error) {
       console.error('Failed to load all entries for analytics:', error)
@@ -256,12 +266,15 @@ function AppContent({ authState }: AppContentProps) {
       return
     }
 
+    let cancelled = false
+
     const loadEntries = async () => {
       setLoading(true)
-      const { data, error } = await db.select<PainEntry>('tracker_entries', {
-        where: { tracker_id: currentTracker.id },
-        orderBy: { column: 'timestamp', ascending: false },
+      const { data, error } = await fetchAllTrackerEntries(db, {
+        trackerId: currentTracker.id,
       })
+
+      if (cancelled) return
 
       if (error) {
         console.error(error)
@@ -281,16 +294,31 @@ function AppContent({ authState }: AppContentProps) {
           return
         }
 
+        // Still show any locally queued offline entries for this tracker if server load failed
+        const trackerQueue = offlineQueueRef.current.filter(
+          q => q.entry.tracker_id === currentTracker.id
+        )
+        if (trackerQueue.length > 0) {
+          setEntries(mergeEntriesWithQueue([], trackerQueue))
+        }
+
         toast.error('Could not load entries')
         setLoading(false)
         return
       }
 
-      setEntries(data ?? [])
+      const trackerQueue = offlineQueueRef.current.filter(
+        q => q.entry.tracker_id === currentTracker.id
+      )
+      setEntries(mergeEntriesWithQueue(data ?? [], trackerQueue))
       setLoading(false)
     }
 
     loadEntries()
+
+    return () => {
+      cancelled = true
+    }
   }, [user, currentTracker, signOut])
 
   // Sync pending entries when coming back online
@@ -491,12 +519,29 @@ function AppContent({ authState }: AppContentProps) {
   }
 
   const handleDeleteEntry = async (id: string) => {
+    const queued = isInQueue(id)
+    if (queued) {
+      // Remove from offline queue immediately so background sync cannot resurrect it
+      removeFromQueue(id)
+      if (!isOnline) {
+        setEntries(current => current.filter(entry => entry.id !== id))
+        toast.success('Entry deleted')
+        return
+      }
+    }
+
     const { error } = await db.delete('tracker_entries', { id })
 
     if (error) {
       console.error(error)
       if (isAuthError(error)) {
         await handleAuthError()
+        return
+      }
+      if (queued) {
+        // Entry was never confirmed synced on the server; local removal already succeeded
+        setEntries(current => current.filter(entry => entry.id !== id))
+        toast.success('Entry deleted')
         return
       }
       toast.error('Could not delete entry')
@@ -596,6 +641,7 @@ function AppContent({ authState }: AppContentProps) {
       toast.error(error.message || 'Could not update password')
       return
     }
+    markSessionPersistent(true)
     toast.success('Password updated successfully')
     setPasswordRecoveryOpen(false)
     setNewPassword('')

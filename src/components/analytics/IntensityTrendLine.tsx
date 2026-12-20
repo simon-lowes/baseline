@@ -16,7 +16,7 @@ import {
 } from 'recharts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { getIntensityTrend, getMovingAverage } from '@/lib/analytics-utils'
-import { getLocalDateString, formatChartDate, formatDateFull } from '@/lib/date-utils'
+import { getLocalDateString, formatChartDate, formatDateFull, parseLocalDateString } from '@/lib/date-utils'
 import type { PainEntry } from '@/types/pain-entry'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
@@ -186,6 +186,6 @@ function formatDateLabel(dateStr: string): string {
 }
 
 function formatFullDate(dateStr: string): string {
-  const date = new Date(dateStr)
+  const date = parseLocalDateString(dateStr)
   return formatDateFull(date.getTime())
 }

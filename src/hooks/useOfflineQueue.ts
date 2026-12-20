@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import type { PainEntry } from '@/types/pain-entry'
 
 /** Status of a queued entry */
@@ -19,10 +19,34 @@ export interface QueuedEntry {
 }
 
 /** Storage key for the offline queue */
-const QUEUE_STORAGE_KEY = 'baseline-offline-queue'
+export const QUEUE_STORAGE_KEY = 'baseline-offline-queue'
 
 /** Maximum retry attempts before giving up */
 const MAX_RETRY_ATTEMPTS = 5
+
+/**
+ * Synchronously read and normalize the persisted offline queue from localStorage.
+ * Resets any interrupted `syncing` entries back to `pending`.
+ */
+export function loadOfflineQueueFromStorage(): QueuedEntry[] {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return []
+
+  try {
+    const stored = localStorage.getItem(QUEUE_STORAGE_KEY)
+    if (!stored) return []
+
+    const parsed: unknown = JSON.parse(stored)
+    if (!Array.isArray(parsed)) return []
+
+    // Reset any "syncing" entries back to "pending" (in case app crashed during sync)
+    return (parsed as QueuedEntry[]).map((item) =>
+      item.status === 'syncing' ? { ...item, status: 'pending' as const } : item
+    )
+  } catch (error) {
+    console.error('[useOfflineQueue] Failed to load queue from storage:', error)
+    return []
+  }
+}
 
 /**
  * Hook to manage offline entry queue with localStorage persistence.
@@ -45,34 +69,30 @@ const MAX_RETRY_ATTEMPTS = 5
  * ```
  */
 export function useOfflineQueue() {
-  const [queue, setQueue] = useState<QueuedEntry[]>([])
-
-  // Load queue from localStorage on mount
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    try {
-      const stored = localStorage.getItem(QUEUE_STORAGE_KEY)
-      if (stored) {
-        const parsed = JSON.parse(stored) as QueuedEntry[]
-        // Reset any "syncing" entries back to "pending" (in case app crashed during sync)
-        const reset = parsed.map((item) =>
-          item.status === 'syncing' ? { ...item, status: 'pending' as const } : item
-        )
-        setQueue(reset)
-      }
-    } catch (error) {
-      console.error('[useOfflineQueue] Failed to load queue from storage:', error)
-    }
-  }, [])
+  // Hydrate synchronously in the lazy state initializer so React StrictMode's
+  // mount -> cleanup -> remount effect cycle can never persist an unhydrated `[]`
+  // over existing queued offline entries.
+  const [queue, setQueue] = useState<QueuedEntry[]>(loadOfflineQueueFromStorage)
+  const initialQueueRef = useRef<QueuedEntry[]>(queue)
 
   // Persist queue to localStorage whenever it changes
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (queue.length === 0) {
-      localStorage.removeItem(QUEUE_STORAGE_KEY)
-    } else {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue))
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return
+
+    // On initial mount with an empty queue, do not call removeItem (preserves
+    // idempotency under StrictMode and avoids wiping storage after a transient read error).
+    if (queue === initialQueueRef.current && queue.length === 0) {
+      return
+    }
+
+    try {
+      if (queue.length === 0) {
+        localStorage.removeItem(QUEUE_STORAGE_KEY)
+      } else {
+        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue))
+      }
+    } catch (error) {
+      console.error('[useOfflineQueue] Failed to persist queue to storage:', error)
     }
   }, [queue])
 

@@ -8,7 +8,7 @@
 import type { PainEntry } from '@/types/pain-entry'
 import type { Tracker } from '@/types/tracker'
 import type { TrackerField, FieldValues, NumberScaleConfig, DurationConfig } from '@/types/tracker-fields'
-import { getLocalDateString } from '@/lib/date-utils'
+import { getLocalDateString, parseLocalDateString } from '@/lib/date-utils'
 
 // ============================================================================
 // Types
@@ -573,8 +573,8 @@ export function generateTimelineData(
   const sortedDates = Array.from(allDates).sort()
   if (sortedDates.length === 0) return []
 
-  const start = dateRange?.start ?? new Date(sortedDates[0])
-  const end = dateRange?.end ?? new Date(sortedDates[sortedDates.length - 1])
+  const start = dateRange?.start ?? parseLocalDateString(sortedDates[0])
+  const end = dateRange?.end ?? parseLocalDateString(sortedDates[sortedDates.length - 1])
 
   // Generate data points for each date in range
   const result: TimelineDataPoint[] = []

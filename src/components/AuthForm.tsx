@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { auth } from '@/runtime/appRuntime';
+import { markSessionPersistent } from '@/lib/sessionPersistence';
 import { toast } from 'sonner';
 import { 
   EnvelopeSimple, 
@@ -142,16 +143,8 @@ export function AuthForm({ onSuccess, initialStage = 'signIn' }: Readonly<AuthFo
         throw error;
       }
 
-      // Store session persistence preference
-      // If "remember me" is checked, store flag in sessionStorage (clears on browser close)
-      // This flag's PRESENCE indicates this is an active session that should persist
-      // When browser closes (sessionStorage clears), flag disappears -> next load signs out
-      if (rememberMe) {
-        localStorage.setItem('baseline-remember-session', 'true');
-      } else {
-        localStorage.removeItem('baseline-remember-session');
-        sessionStorage.setItem('baseline-active-session', 'true');
-      }
+      // Store session persistence preference via shared helper
+      markSessionPersistent(rememberMe);
 
       toast.success('Welcome back!');
       onSuccess?.();
@@ -189,6 +182,8 @@ export function AuthForm({ onSuccess, initialStage = 'signIn' }: Readonly<AuthFo
       }
 
       if (user) {
+        // Persist session marker so useSupabaseAuth keeps this direct sign-up session
+        markSessionPersistent(true);
         toast.success('Account created!');
         onSuccess?.();
       } else {

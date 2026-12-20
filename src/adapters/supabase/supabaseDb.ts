@@ -20,24 +20,24 @@ export const supabaseDb: DbPort = {
         }
       }
 
-      // Apply ordering
+      // Apply ordering (supports single or multi-column deterministic tie-breakers)
       if (options?.orderBy) {
-        query = query.order(options.orderBy.column, {
-          ascending: options.orderBy.ascending ?? true,
-        });
+        const orderClauses = Array.isArray(options.orderBy)
+          ? options.orderBy
+          : [options.orderBy];
+        for (const clause of orderClauses) {
+          query = query.order(clause.column, {
+            ascending: clause.ascending ?? true,
+          });
+        }
       }
 
-      // Apply limit
-      if (options?.limit !== undefined) {
-        query = query.limit(options.limit);
-      }
-
-      // Apply offset
+      // Apply pagination range or limit
       if (options?.offset !== undefined) {
-        query = query.range(
-          options.offset,
-          options.offset + (options.limit ?? 1000) - 1
-        );
+        const pageSize = options.limit ?? 1000;
+        query = query.range(options.offset, options.offset + pageSize - 1);
+      } else if (options?.limit !== undefined) {
+        query = query.limit(options.limit);
       }
 
       const { data, error } = await query;

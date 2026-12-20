@@ -7,7 +7,7 @@
 
 import { useMemo } from 'react'
 import { generateHeatmapData, type HeatmapDay } from '@/lib/analytics-utils'
-import { getLocalDateString, formatTooltipDate } from '@/lib/date-utils'
+import { getLocalDateString, formatTooltipDate, parseLocalDateString } from '@/lib/date-utils'
 import type { PainEntry } from '@/types/pain-entry'
 import { cn } from '@/lib/utils'
 import {
@@ -49,7 +49,7 @@ export function EntryHeatmapCalendar({
     let currentWeek: HeatmapDay[] = []
     
     // Start from the first Sunday
-    const firstDate = new Date(heatmapData[0]?.date ?? new Date())
+    const firstDate = heatmapData[0]?.date ? parseLocalDateString(heatmapData[0].date) : new Date()
     const firstDayOfWeek = firstDate.getDay()
     
     // Add padding for incomplete first week
@@ -94,7 +94,7 @@ export function EntryHeatmapCalendar({
       // Check the first valid day of the week
       const validDay = week.find(d => d.date)
       if (validDay) {
-        const date = new Date(validDay.date)
+        const date = parseLocalDateString(validDay.date)
         const month = date.toLocaleDateString('en-US', { month: 'short' })
         
         if (month !== lastMonth) {

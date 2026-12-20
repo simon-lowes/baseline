@@ -6,6 +6,7 @@
 
 import jsPDF from 'jspdf'
 import { format } from 'date-fns'
+import { parseLocalDateString } from '@/lib/date-utils'
 import type { ExportSummaryStats, PDFReportConfig, ChartImage } from '@/types/export'
 import type { Tracker } from '@/types/tracker'
 
@@ -28,6 +29,14 @@ interface ReportData {
 }
 
 /**
+ * Format a YYYY-MM-DD start/end range for the report header using local calendar dates
+ * so negative UTC offsets never shift the displayed dates back by one day.
+ */
+export function formatReportDateRange(start: string, end: string): string {
+  return `${format(parseLocalDateString(start), 'MMMM d, yyyy')} - ${format(parseLocalDateString(end), 'MMMM d, yyyy')}`
+}
+
+/**
  * Add the report header
  */
 function addHeader(
@@ -46,7 +55,7 @@ function addHeader(
   // Subtitle / Date range
   doc.setFontSize(11)
   doc.setTextColor(MUTED_COLOR)
-  const dateRangeText = `${format(new Date(stats.dateRange.start), 'MMMM d, yyyy')} - ${format(new Date(stats.dateRange.end), 'MMMM d, yyyy')}`
+  const dateRangeText = formatReportDateRange(stats.dateRange.start, stats.dateRange.end)
   doc.text(dateRangeText, MARGIN, y)
   y += 6
 

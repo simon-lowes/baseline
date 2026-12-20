@@ -16,6 +16,7 @@
 import { useEffect, useState } from 'react'
 import { supabaseClient } from '@/adapters/supabase/supabaseClient'
 import { auth } from '@/runtime/appRuntime'
+import { markSessionPersistent } from '@/lib/sessionPersistence'
 import { Spinner, CheckCircle, XCircle, EnvelopeSimple } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 
@@ -76,6 +77,8 @@ export function AuthConfirm({ onRequestNewLink, onReturnToApp }: AuthConfirmProp
         }
 
         if (data.session) {
+          // Persist session marker so useSupabaseAuth keeps this session on redirect to '/'
+          markSessionPersistent(true)
           setStatus('success')
 
           // Ensure default tracker exists for new users
