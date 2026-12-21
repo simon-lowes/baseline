@@ -147,8 +147,6 @@ describe('error sanitisation', () => {
 describe('prompt sanitizer usage', () => {
   it.each([...AI_FUNCTIONS])('%s imports from prompt-sanitizer', (fn) => {
     const source = readFn(fn);
-    // backfill-tracker-images reads tracker names from DB, not user input
-    if (fn === 'backfill-tracker-images') return;
     expect(source).toMatch(/from\s+['"]\.\.\/(_shared\/)?prompt-sanitizer/);
   });
 });
@@ -158,15 +156,13 @@ describe('prompt sanitizer usage', () => {
 // ---------------------------------------------------------------------------
 describe('SECURITY DEFINER paired with search_path', () => {
   // Old migrations that created SECURITY DEFINER functions without search_path.
-  // These were fixed in subsequent migrations (20251221144612, 20251226083009).
+  // These were fixed in subsequent migrations (20251221144612, 20251226083009, 20261220223000).
   // Only the final state matters, but migrations are append-only so old files remain.
-  // Old migrations that created SECURITY DEFINER without search_path.
-  // Either fixed in later migrations or pending a fix migration.
   const FIXED_IN_LATER_MIGRATION = new Set([
     '20251221144519_add_user_id_and_rls.sql',       // Fixed in 20251221144612
     '20251225120656_migrate_existing_users_to_trackers.sql', // Fixed in 20251226083009
     '20251225120714_create_tracker_triggers.sql',    // Fixed in 20251226083009
-    '20251229195732_add_service_fn_create_default_tracker.sql', // TODO: needs fix migration
+    '20251229195732_add_service_fn_create_default_tracker.sql', // Fixed in 20261220223000
   ]);
 
   it('every SECURITY DEFINER function in migrations has SET search_path (or is fixed later)', () => {
@@ -195,5 +191,65 @@ describe('SECURITY DEFINER paired with search_path', () => {
         }
       }
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Wave 1 security regressions: tenant scoping, GDPR erasure, RPC & cache lockdown
+// ---------------------------------------------------------------------------
+describe('Wave 1 security invariants', () => {
+  const migrationsDir = resolve(FUNCTIONS_DIR, '..', 'migrations');
+
+  it('backfill-tracker-images scopes SELECT and UPDATE to user_id, clamps batchSize, and uses distributed rate limiting', () => {
+    const source = readFn('backfill-tracker-images');
+    expect(source).toMatch(/checkDistributedRateLimit/);
+    expect(source).toMatch(/parseBackfillBatchSize/);
+    expect(source).toMatch(/\.from\s*\(\s*['"]trackers['"]\s*\)[\s\S]*?\.select\b[\s\S]*?\.eq\s*\(\s*['"]user_id['"]\s*,\s*userId\s*\)/);
+    expect(source).toMatch(/\.from\s*\(\s*['"]trackers['"]\s*\)[\s\S]*?\.update\b[\s\S]*?\.eq\s*\(\s*['"]id['"]\s*,\s*trackerId\s*\)[\s\S]*?\.eq\s*\(\s*['"]user_id['"]\s*,\s*userId\s*\)/);
+    expect(source).not.toMatch(/progress\.errors\.push\s*\([^)]*tracker\.name/);
+  });
+
+  it('generate-tracker-image validates trackerId UUID, verifies ownership, and builds user-scoped storage path', () => {
+    const source = readFn('generate-tracker-image');
+    expect(source).toMatch(/isValidUuid\s*\(\s*trackerId\s*\)/);
+    expect(source).toMatch(/\.from\s*\(\s*['"]trackers['"]\s*\)[\s\S]*?\.eq\s*\(\s*['"]id['"]\s*,\s*trackerId\s*\)[\s\S]*?\.eq\s*\(\s*['"]user_id['"]\s*,\s*userId\s*\)/);
+    expect(source).toMatch(/buildTrackerImageStoragePath\s*\(\s*userId\s*,\s*trackerId\s*,/);
+  });
+
+  it('delete-account cleans up tracker-images storage objects and purges audit_log after user-table deletes', () => {
+    const source = readFn('delete-account');
+    expect(source).toMatch(/deleteUserTrackerImages/);
+    expect(source).toMatch(/purgeUserAuditData/);
+    expect(source).toMatch(/purge_user_audit_data/);
+
+    const deleteTrackersIdx = source.indexOf(".from('trackers')");
+    const deleteProfilesIdx = source.indexOf(".from('profiles')");
+    const purgeCallIdx = source.indexOf('await purgeUserAuditData(');
+    const deleteAuthUserIdx = source.indexOf('supabase.auth.admin.deleteUser');
+
+    expect(deleteTrackersIdx).toBeGreaterThan(-1);
+    expect(deleteProfilesIdx).toBeGreaterThan(deleteTrackersIdx);
+    expect(purgeCallIdx).toBeGreaterThan(deleteProfilesIdx);
+    expect(deleteAuthUserIdx).toBeGreaterThan(purgeCallIdx);
+  });
+
+  it('create_default_tracker RPC migration sets search_path and restricts EXECUTE to service_role', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '20261220223000_harden_create_default_tracker_rpc.sql'),
+      'utf-8',
+    );
+    expect(sql).toMatch(/SET\s+search_path\s*=\s*''/i);
+    expect(sql).toMatch(/INSERT\s+INTO\s+public\.trackers/i);
+    expect(sql).toMatch(/REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.create_default_tracker\s*\(\s*UUID\s*\)\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i);
+    expect(sql).toMatch(/GRANT\s+EXECUTE\s+ON\s+FUNCTION\s+public\.create_default_tracker\s*\(\s*UUID\s*\)\s+TO\s+service_role/i);
+  });
+
+  it('dictionary_cache lockdown migration drops client INSERT policy and revokes write privileges', () => {
+    const sql = readFileSync(
+      resolve(migrationsDir, '20261220223200_lockdown_dictionary_cache_writes.sql'),
+      'utf-8',
+    );
+    expect(sql).toMatch(/DROP\s+POLICY\s+IF\s+EXISTS\s+"Authenticated users can insert cache"\s+ON\s+public\.dictionary_cache/i);
+    expect(sql).toMatch(/REVOKE\s+INSERT\s*,\s*UPDATE\s*,\s*DELETE[\s\S]*?ON\s+public\.dictionary_cache\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i);
   });
 });
