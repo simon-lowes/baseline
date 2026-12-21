@@ -45,6 +45,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { PainEntry } from '@/types/pain-entry';
 import { db, tracker as trackerService, auth } from '@/runtime/appRuntime';
+import { fetchAllTrackerEntries } from '@/lib/paginatedFetch';
 import { generateTrackerConfig, checkAmbiguity } from '@/services/configGenerationService';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
@@ -220,9 +221,8 @@ export function Dashboard({
       await Promise.all(
         trackers.map(async (tracker) => {
           try {
-            const { data } = await db.select<PainEntry>('tracker_entries', {
-              where: { tracker_id: tracker.id },
-              orderBy: { column: 'timestamp', ascending: false },
+            const { data } = await fetchAllTrackerEntries(db, {
+              trackerId: tracker.id,
             });
 
             const entries = data ?? [];

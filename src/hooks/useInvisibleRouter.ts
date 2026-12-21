@@ -11,10 +11,22 @@
 
 import { useEffect, useCallback, useState, useRef } from 'react';
 import { decodeState, type AppState, type AppView } from '@/lib/stateEncoder';
+import { hasAuthHashParams } from '@/lib/sessionPersistence';
 
 const DEFAULT_STATE: AppState = { view: 'dashboard' };
 
 export type { AppState, AppView };
+export { hasAuthHashParams };
+
+/**
+ * Determine the clean URL for initial router history normalization.
+ * Preserves Supabase auth hash fragments (access_token, refresh_token,
+ * type=recovery, type=magiclink, error_description, etc.) so auth handlers
+ * in App.tsx and the Supabase client can process them before cleanup.
+ */
+export function getInitialRouterUrl(hash: string): string {
+  return hasAuthHashParams(hash) ? `/${hash}` : '/';
+}
 
 export function useInvisibleRouter() {
   const [currentState, setCurrentState] = useState<AppState>(() => {
@@ -25,8 +37,8 @@ export function useInvisibleRouter() {
     if (encoded) {
       const decoded = decodeState(encoded);
       if (decoded) {
-        // Clean URL immediately (before first render completes)
-        window.history.replaceState(decoded, '', '/');
+        // Clean URL immediately (before first render completes), preserving any auth hash
+        window.history.replaceState(decoded, '', getInitialRouterUrl(window.location.hash));
         return decoded;
       }
     }
@@ -40,6 +52,7 @@ export function useInvisibleRouter() {
     return DEFAULT_STATE;
   });
 
+  const initialStateRef = useRef<AppState>(currentState);
   const isInitialMount = useRef(true);
 
   useEffect(() => {
@@ -51,18 +64,21 @@ export function useInvisibleRouter() {
 
     window.addEventListener('popstate', handlePopState);
 
-    // Set initial state on mount
+    // Set initial state on mount without stripping Supabase auth callback hashes
     if (isInitialMount.current) {
       isInitialMount.current = false;
 
-      // Ensure we have clean URL and proper history state
       if (!window.history.state?.view) {
-        window.history.replaceState(currentState, '', '/');
+        window.history.replaceState(
+          initialStateRef.current,
+          '',
+          getInitialRouterUrl(window.location.hash)
+        );
       }
     }
 
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [currentState]);
+  }, []);
 
   // Navigate function - pushes new state, URL stays '/'
   const navigate = useCallback((newState: AppState) => {

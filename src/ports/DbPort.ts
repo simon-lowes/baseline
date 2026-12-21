@@ -3,10 +3,15 @@
  * Defines the contract for database providers
  */
 
+export interface OrderByOption {
+  column: string;
+  ascending?: boolean;
+}
+
 export interface SelectOptions {
   columns?: string[];
   where?: Record<string, unknown>;
-  orderBy?: { column: string; ascending?: boolean };
+  orderBy?: OrderByOption | OrderByOption[];
   limit?: number;
   offset?: number;
 }

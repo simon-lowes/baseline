@@ -63,7 +63,7 @@ import {
   exportAnalyticsSummary,
   downloadFile,
 } from '@/lib/analytics-utils'
-import { formatDateFull } from '@/lib/date-utils'
+import { formatDateFull, getLocalDateString, parseLocalDateString } from '@/lib/date-utils'
 import {
   IntensityTrendLine,
   LocationDistributionPie,
@@ -187,21 +187,21 @@ export function AnalyticsDashboard({
   // Drill-down handlers
   const handleDayClick = useCallback((date: string, dayEntries: PainEntry[]) => {
     if (dayEntries.length === 0) return
-    const formattedDate = formatDateFull(new Date(date).getTime())
+    const formattedDate = formatDateFull(parseLocalDateString(date).getTime())
     setDrillDownTitle(`Entries for ${formattedDate}`)
     setDrillDownEntries(dayEntries)
   }, [])
 
   const handleTrendPointClick = useCallback((date: string, dayEntries: PainEntry[]) => {
     if (dayEntries.length === 0) return
-    const formattedDate = formatDateFull(new Date(date).getTime())
+    const formattedDate = formatDateFull(parseLocalDateString(date).getTime())
     setDrillDownTitle(`Entries for ${formattedDate}`)
     setDrillDownEntries(dayEntries)
   }, [])
 
   // Helper to generate filename with optional tracker name
   const getExportFilename = useCallback((type: string, extension: string) => {
-    const date = new Date().toISOString().split('T')[0]
+    const date = getLocalDateString(Date.now())
     if (trackerDisplayName) {
       const safeName = trackerDisplayName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
       return `baseline-${safeName}-${type}-${date}.${extension}`

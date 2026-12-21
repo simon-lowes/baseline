@@ -37,6 +37,7 @@ import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { auth, db } from '@/runtime/appRuntime'
 import { downloadFile } from '@/lib/export/csv-export'
+import { fetchAllTrackerEntries } from '@/lib/paginatedFetch'
 import type { PainEntry } from '@/types/pain-entry'
 import type { Tracker } from '@/types/tracker'
 
@@ -71,11 +72,9 @@ export function DeleteAccountDialog({
       setProgress(0)
       setErrorMessage('')
 
-      // Fetch all entries for accurate count and export
+      // Fetch all entries (paginated) for accurate count and pre-deletion backup
       const loadEntries = async () => {
-        const { data, error } = await db.select<PainEntry>('tracker_entries', {
-          orderBy: { column: 'timestamp', ascending: false },
-        })
+        const { data, error } = await fetchAllTrackerEntries(db)
 
         if (error) {
           console.error('[DeleteAccountDialog] Failed to load entries:', error)

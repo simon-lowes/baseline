@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { generateEntriesCSV, downloadFile } from '@/lib/export/csv-export'
+import { fetchAllTrackerEntries } from '@/lib/paginatedFetch'
 import { db } from '@/runtime/appRuntime'
 import type { PainEntry } from '@/types/pain-entry'
 import type { Tracker } from '@/types/tracker'
@@ -35,13 +36,11 @@ export function DataExportSection({ trackers, userEmail }: DataExportSectionProp
   const [isLoading, setIsLoading] = useState(true)
   const [entries, setEntries] = useState<PainEntry[]>([])
 
-  // Fetch all entries when component mounts
+  // Fetch all entries when component mounts (paginated beyond PostgREST's 1,000-row cap)
   useEffect(() => {
     const loadEntries = async () => {
       setIsLoading(true)
-      const { data, error } = await db.select<PainEntry>('tracker_entries', {
-        orderBy: { column: 'timestamp', ascending: false },
-      })
+      const { data, error } = await fetchAllTrackerEntries(db)
 
       if (error) {
         console.error('[DataExportSection] Failed to load entries:', error)

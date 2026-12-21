@@ -40,8 +40,11 @@ export function getLocalDateString(timestamp: number): string {
  * from numeric parts keeps the date in local time, matching getLocalDateString.
  */
 export function parseLocalDateString(dateStr: string): Date {
-  const [year, month, day] = dateStr.split('-').map(Number)
-  return new Date(year, month - 1, day)
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr)
+  if (!match) {
+    return new Date(dateStr)
+  }
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
 }
 
 /**
@@ -133,10 +136,10 @@ export function formatRelativeDateTime(timestamp: number): string {
   const date = new Date(timestamp)
   const now = new Date()
 
-  // Calculate days difference using local dates
+  // Calculate days difference using local dates (Math.round avoids 23h spring-forward DST truncation)
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   const dateStart = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  const diffInDays = Math.floor(
+  const diffInDays = Math.round(
     (todayStart.getTime() - dateStart.getTime()) / (1000 * 60 * 60 * 24)
   )
 

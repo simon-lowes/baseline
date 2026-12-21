@@ -11,6 +11,7 @@ import type { IntensityScale } from '@/types/generated-config'
 import { getTrackerPolarity } from '@/types/tracker-config'
 import {
   getLocalDateString,
+  parseLocalDateString,
   generateLocalDateRange,
   formatDateShort,
   formatTime24,
@@ -348,7 +349,7 @@ export function groupHeatmapByWeek(data: HeatmapDay[]): HeatmapDay[][] {
   let currentWeek: HeatmapDay[] = []
   
   // Start from the first Sunday
-  const firstDate = new Date(data[0]?.date ?? new Date())
+  const firstDate = data[0]?.date ? parseLocalDateString(data[0].date) : new Date()
   const firstDayOfWeek = firstDate.getDay()
   
   // Add padding for incomplete first week
