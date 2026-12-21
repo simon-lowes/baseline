@@ -1,9 +1,10 @@
 /**
  * Security Headers Tests
  *
- * Static analysis of index.html CSP and security headers defined in security-headers.json.
- * These tests verify security properties of the deployed config —
- * they fail if someone weakens a header.
+ * Static analysis of index.html CSP and the reference HTTP security headers
+ * specification in security-headers.json (enforced at runtime via Traefik in
+ * Dokploy — see SECURITY.md — rather than auto-loaded by Nixpacks/Vite).
+ * These tests fail if someone weakens a meta CSP directive or reference header.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
