@@ -144,6 +144,7 @@ As of 2025, Supabase introduced a new API key system:
 When deploying to production, configure these HTTP headers at the server/CDN level:
 
 ```
+Content-Security-Policy: frame-ancestors 'none'
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
 X-XSS-Protection: 1; mode=block
@@ -152,7 +153,7 @@ Referrer-Policy: strict-origin-when-cross-origin
 Permissions-Policy: geolocation=(), microphone=(), camera=()
 ```
 
-**Note**: These headers are configured via Traefik (reverse proxy) in the Dokploy deployment.
+**Note**: These headers are configured via Traefik (reverse proxy) in the Dokploy deployment. The canonical header specification is tracked in `security-headers.json` (not auto-loaded by Nixpacks/Vite) and validated by `src/lib/__tests__/security-headers.test.ts`.
 
 ---
 

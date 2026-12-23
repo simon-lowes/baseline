@@ -1,4 +1,5 @@
 {
+  "_note": "Reference specification for production HTTP security headers configured via Traefik in Dokploy (see SECURITY.md). Not auto-loaded by Nixpacks or Vite; statically validated by src/lib/__tests__/security-headers.test.ts.",
   "headers": [
     {
       "source": "/(.*)",

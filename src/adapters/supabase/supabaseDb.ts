@@ -57,7 +57,7 @@ export const supabaseDb: DbPort = {
 
   async insert<T>(table: string, values: Partial<T> | Partial<T>[]): Promise<DbResult<T>> {
     try {
-      const insertData = Array.isArray(values) ? values : [values];
+      const insertData = (Array.isArray(values) ? values : [values]) as Record<string, unknown>[];
       const { data, error } = await supabaseClient
         .from(table)
         .insert(insertData)
@@ -83,7 +83,7 @@ export const supabaseDb: DbPort = {
     values: Partial<T>
   ): Promise<DbResult<T>> {
     try {
-      let query = supabaseClient.from(table).update(values);
+      let query = supabaseClient.from(table).update(values as Record<string, unknown>);
 
       // Apply where conditions
       for (const [key, value] of Object.entries(where)) {

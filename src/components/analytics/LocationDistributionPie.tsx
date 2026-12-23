@@ -128,7 +128,7 @@ export function LocationDistributionPie({
           dataKey="value"
           nameKey="name"
           onClick={(data) => {
-            if (onSliceClick && data.name !== 'Other') {
+            if (onSliceClick && typeof data?.name === 'string' && data.name !== 'Other') {
               onSliceClick(data.name.toLowerCase().replace(/\s+/g, '-'))
             }
           }}

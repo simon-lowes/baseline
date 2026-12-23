@@ -33,6 +33,80 @@ function useChart() {
   return context
 }
 
+const SAFE_CHART_ID_RE = /^[a-zA-Z0-9_-]+$/
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
+const NAMED_COLOR_RE = /^[a-zA-Z]{3,25}$/
+const CSS_VAR_ONLY_RE = /^var\(\s*--[a-zA-Z0-9_-]+\s*\)$/
+const CSS_VAR_WITH_FALLBACK_RE = /^var\(\s*--[a-zA-Z0-9_-]+\s*,\s*([^)]+)\)$/
+const CSS_VAR_TOKEN_RE = /var\(\s*--[a-zA-Z0-9_-]+\s*\)/g
+const COLOR_FN_RE = /^(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\(([^()]+)\)$/i
+const COLOR_FN_SAFE_ARGS_RE = /^[\s0-9.,%/+-]+$/
+const COLOR_FN_SAFE_UNITS_RE = /(?<=\d)(?:deg|rad|grad|turn)\b|\bnone\b/gi
+const DANGEROUS_CSS_CHARS_RE = /[;{}<>\\'"`\n\r\0@]|\/\*|\*\//
+const DANGEROUS_CSS_FUNCTIONS_RE = /(?:url|expression|image|image-set|attr|env|javascript)\s*\(|javascript:/i
+
+/**
+ * Validate that a chart ID only contains safe CSS attribute selector characters.
+ */
+function isValidChartId(id: string): boolean {
+  return typeof id === "string" && id.length > 0 && id.length <= 128 && SAFE_CHART_ID_RE.test(id)
+}
+
+/**
+ * Sanitize an arbitrary ID string into a CSS-selector-safe identifier.
+ */
+function sanitizeChartId(rawId: string): string {
+  const cleaned = rawId.replace(/[^a-zA-Z0-9_-]/g, "")
+  return cleaned.length > 0 ? cleaned.slice(0, 120) : "default"
+}
+
+/**
+ * Sanitize a ChartConfig key so it can only produce valid CSS custom property
+ * names (`--color-<key>`) and cannot inject CSS syntax.
+ */
+function sanitizeChartKey(key: string): string | null {
+  if (typeof key !== "string" || key.length === 0) {
+    return null
+  }
+  const sanitized = key.replace(/[^a-zA-Z0-9_-]/g, "-")
+  if (!/[a-zA-Z0-9]/.test(sanitized)) {
+    return null
+  }
+  return sanitized
+}
+
+/**
+ * Strictly validate CSS color values before interpolating into `<style>`.
+ * Rejects CSS syntax terminators, HTML tags, newlines, `url(...)`, and any
+ * non-color expression.
+ */
+function isValidCssColor(color: string, depth = 0): boolean {
+  if (typeof color !== "string" || depth > 1) {
+    return false
+  }
+  const trimmed = color.trim()
+  if (trimmed.length === 0 || trimmed.length > 120) {
+    return false
+  }
+  if (DANGEROUS_CSS_CHARS_RE.test(trimmed) || DANGEROUS_CSS_FUNCTIONS_RE.test(trimmed)) {
+    return false
+  }
+  if (HEX_COLOR_RE.test(trimmed) || NAMED_COLOR_RE.test(trimmed) || CSS_VAR_ONLY_RE.test(trimmed)) {
+    return true
+  }
+  const varWithFallback = trimmed.match(CSS_VAR_WITH_FALLBACK_RE)
+  if (varWithFallback) {
+    return isValidCssColor(varWithFallback[1], depth + 1)
+  }
+  const normalizedForFn = trimmed.replace(CSS_VAR_TOKEN_RE, "0")
+  const fnMatch = normalizedForFn.match(COLOR_FN_RE)
+  if (fnMatch) {
+    const argsWithoutUnits = fnMatch[1].replace(COLOR_FN_SAFE_UNITS_RE, " ")
+    return COLOR_FN_SAFE_ARGS_RE.test(argsWithoutUnits)
+  }
+  return false
+}
+
 function ChartContainer({
   id,
   className,
@@ -46,7 +120,7 @@ function ChartContainer({
   >["children"]
 }) {
   const uniqueId = useId()
-  const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
+  const chartId = `chart-${sanitizeChartId(id || uniqueId)}`
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -69,33 +143,52 @@ function ChartContainer({
 }
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  if (!isValidChartId(id)) {
+    return null
+  }
+
   const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme || config.color
+    ([, itemConfig]) => itemConfig.theme || itemConfig.color
   )
 
   if (!colorConfig.length) {
     return null
   }
 
+  const themeBlocks = Object.entries(THEMES)
+    .map(([theme, prefix]) => {
+      const declarations = colorConfig
+        .map(([key, itemConfig]) => {
+          const safeKey = sanitizeChartKey(key)
+          if (!safeKey) {
+            return null
+          }
+          const color =
+            itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
+            itemConfig.color
+          if (!color || !isValidCssColor(color)) {
+            return null
+          }
+          return `  --color-${safeKey}: ${color.trim()};`
+        })
+        .filter((line): line is string => line !== null)
+
+      if (declarations.length === 0) {
+        return null
+      }
+
+      return `${prefix} [data-chart=${id}] {\n${declarations.join("\n")}\n}`
+    })
+    .filter((block): block is string => block !== null)
+
+  if (themeBlocks.length === 0) {
+    return null
+  }
+
   return (
     <style
       dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
-  })
-  .join("\n")}
-}
-`
-          )
-          .join("\n"),
+        __html: themeBlocks.join("\n"),
       }}
     />
   )
@@ -353,4 +446,8 @@ export {
   ChartLegend,
   ChartLegendContent,
   ChartStyle,
+  isValidChartId,
+  sanitizeChartId,
+  sanitizeChartKey,
+  isValidCssColor,
 }

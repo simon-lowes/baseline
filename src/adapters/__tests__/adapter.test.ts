@@ -81,7 +81,7 @@ describe('noopAuth', () => {
     })
 
     it('updatePassword returns error', async () => {
-      const result = await noopAuth.updatePassword({ newPassword: 'newpass' })
+      const result = await noopAuth.updatePassword({ password: 'newpass' })
       expect(result.error).toBeInstanceOf(Error)
     })
 
